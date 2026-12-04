@@ -1,3 +1,8 @@
+const dns = require('dns');
+try {
+  dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
+} catch (e) {}
+
 const express = require('express');
 const dotenv = require('dotenv');
 const cors = require('cors');
@@ -77,7 +82,7 @@ app.use('/api', apiRoutes);
 app.get('/', (req, res) => {
   res.status(200).json({
     success: true,
-    message: 'CareerPilot AI Backend Server is running.',
+    message: 'CareerCompass AI Backend Server is running.',
     healthCheck: '/api/health'
   });
 });
@@ -93,7 +98,7 @@ const PORT = process.env.PORT || 5000;
 const HOST = '0.0.0.0';
 
 const server = app.listen(PORT, HOST, () => {
-  console.log(`🚀 CareerPilot Backend running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+  console.log(`🚀 CareerCompass AI Backend running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
   console.log(`🔗 Health Check URL: http://localhost:${PORT}/api/health`);
   
   // Initialize Background Reminders Scheduler (Module 14)

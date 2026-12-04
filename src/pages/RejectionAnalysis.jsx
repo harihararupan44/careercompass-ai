@@ -105,7 +105,7 @@ export default function RejectionAnalysis() {
       <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 flex items-start gap-3.5">
         <Info className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
         <div className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
-          <strong className="font-bold">AI-Estimated Analysis Disclaimer:</strong> This diagnostic is generated automatically by CareerPilot AI based on job requirements, applicant pool benchmarks, and keyword overlap. It is <strong>NOT</strong> confirmed feedback from {application.company} hiring managers.
+          <strong className="font-bold">AI-Estimated Analysis Disclaimer:</strong> This diagnostic is generated automatically by CareerCompass AI based on job requirements, applicant pool benchmarks, and keyword overlap. It is <strong>NOT</strong> confirmed feedback from {application.company} hiring managers.
         </div>
       </div>
 

@@ -18,7 +18,13 @@ import {
   Bot,
   CalendarCheck,
   Bell,
-  X
+  X,
+  TrendingUp,
+  Award,
+  Target,
+  BookOpen,
+  PieChart,
+  Cpu
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useApplications } from '../../context/ApplicationContext';
@@ -33,41 +39,28 @@ export default function Sidebar({ isOpen, onClose }) {
 
   const navGroups = [
     {
-      group: 'MAIN',
+      group: 'CAREER INTELLIGENCE',
       items: [
         { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-        { name: 'Jobs', path: '/jobs', icon: Briefcase },
-        { name: 'Applications', path: '/applications', icon: Layers, badge: activeAppsCount },
+        { name: 'Job Application Tracker', path: '/applications', icon: Layers, badge: activeAppsCount },
+        { name: 'JD Analyzer & Matcher', path: '/jd-analyzer', icon: Sparkles },
+        { name: 'Market Skill Demand', path: '/market-skills', icon: TrendingUp },
+        { name: 'Role & Company Prep', path: '/company-prep', icon: Target },
+        { name: 'AI Mock Interview', path: '/mock-interview', icon: Bot },
+        { name: 'Career Profile', path: '/profile', icon: User },
+        { name: 'Hired Journeys', path: '/hired-journeys', icon: Award },
+        { name: 'Analytics', path: '/analytics', icon: BarChart3 },
       ]
     },
     {
-      group: 'PREPARE',
+      group: 'EXPLORE & TOOLS',
       items: [
         { name: 'Resume Intelligence', path: '/resume', icon: FileText },
-        { name: 'Interview Preparation', path: '/interview/app-1', icon: CalendarCheck },
-        { name: 'Mock Interview', path: '/mock-interview/app-1', icon: Bot },
-      ]
-    },
-    {
-      group: 'COMMUNITY',
-      items: [
+        { name: 'Target Companies', path: '/companies', icon: Building2 },
         { name: 'Explore People', path: '/explore', icon: Users },
-        { name: 'Companies', path: '/companies', icon: Building2 },
         { name: 'Career Guidance', path: '/guidance', icon: UserCheck },
         { name: 'Interview Experiences', path: '/interviews', icon: MessageSquare },
-      ]
-    },
-    {
-      group: 'INSIGHTS',
-      items: [
-        { name: 'Career Analytics', path: '/analytics', icon: BarChart3 },
-      ]
-    },
-    {
-      group: 'ACCOUNT',
-      items: [
         { name: 'Notifications', path: '/notifications', icon: Bell },
-        { name: 'Profile', path: '/profile', icon: User },
         { name: 'Settings', path: '/settings', icon: Settings },
       ]
     }
@@ -81,12 +74,19 @@ export default function Sidebar({ isOpen, onClose }) {
   const isItemActive = (path) => {
     if (path === '/dashboard') return location.pathname === '/dashboard' || location.pathname === '/';
     if (path === '/notifications') return location.pathname === '/notifications';
-    if (path.startsWith('/interview/')) return location.pathname.startsWith('/interview');
-    if (path.startsWith('/mock-interview/')) return location.pathname.startsWith('/mock-interview');
-    if (path.startsWith('/applications')) return location.pathname.startsWith('/applications');
-    if (path.startsWith('/explore')) return location.pathname.startsWith('/explore') || location.pathname.startsWith('/people');
-    if (path.startsWith('/companies')) return location.pathname.startsWith('/companies');
-    if (path.startsWith('/interviews')) return location.pathname.startsWith('/interviews');
+    if (path === '/applications') return location.pathname === '/applications' || location.pathname.startsWith('/applications/');
+    if (path === '/jd-analyzer') return location.pathname === '/jd-analyzer';
+    if (path === '/market-skills') return location.pathname === '/market-skills';
+    if (path === '/company-prep') return location.pathname === '/company-prep' || location.pathname.startsWith('/interview/');
+    if (path === '/mock-interview') return location.pathname.startsWith('/mock-interview');
+    if (path === '/hired-journeys') return location.pathname === '/hired-journeys';
+    if (path === '/profile') return location.pathname === '/profile';
+    if (path === '/analytics') return location.pathname === '/analytics';
+    if (path === '/resume') return location.pathname === '/resume';
+    if (path === '/explore') return location.pathname === '/explore' || location.pathname.startsWith('/people/');
+    if (path === '/companies') return location.pathname === '/companies' || location.pathname.startsWith('/companies/');
+    if (path === '/guidance') return location.pathname === '/guidance';
+    if (path === '/interviews') return location.pathname === '/interviews' || location.pathname.startsWith('/interviews/');
     return location.pathname === path;
   };
 
@@ -108,12 +108,12 @@ export default function Sidebar({ isOpen, onClose }) {
         {/* Brand Header */}
         <div className="flex items-center justify-between h-15 px-5 border-b border-slate-100 dark:border-slate-800/80">
           <NavLink to="/dashboard" onClick={onClose} className="flex items-center gap-2.5 group">
-            <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-600 text-white shadow-xs group-hover:bg-indigo-700 transition-colors">
+            <div className="flex items-center justify-center w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-teal-500 text-white shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
               <Compass className="w-4.5 h-4.5" />
             </div>
             <div className="flex items-baseline gap-1">
-              <span className="font-bold text-base tracking-tight text-slate-900 dark:text-white">CareerPilot</span>
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400">AI</span>
+              <span className="font-extrabold text-base tracking-tight text-slate-900 dark:text-white">CareerCompass <span className="text-indigo-600 dark:text-indigo-400">AI</span></span>
+              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-indigo-50 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/60">PRO</span>
             </div>
           </NavLink>
 

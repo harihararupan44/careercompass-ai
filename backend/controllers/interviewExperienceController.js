@@ -47,7 +47,7 @@ const formatExperienceResponse = (exp, currentUserId = null, profileMap = new Ma
     };
   } else if (user && (user.name || userIdStr)) {
     const authorProfile = profileMap.get(userIdStr) || (user.profile ? user.profile : {});
-    const authorName = user.name || 'CareerPilot Student';
+    const authorName = user.name || 'CareerCompass AI Student';
     author = {
       id: userIdStr,
       userId: userIdStr,

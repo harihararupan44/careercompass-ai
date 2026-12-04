@@ -1,4 +1,12 @@
 const mongoose = require('mongoose');
+const dns = require('dns');
+
+// Configure reliable DNS servers for Atlas SRV resolution
+try {
+  dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
+} catch (dnsErr) {
+  // Ignore in environments where custom DNS servers cannot be set
+}
 
 /**
  * Connect to MongoDB instance using Mongoose
@@ -17,7 +25,10 @@ const connectDB = async () => {
 
   try {
     const conn = await mongoose.connect(mongoUri, {
-      serverSelectionTimeoutMS: 5000, // Timeout after 5s instead of hanging indefinitely
+      serverSelectionTimeoutMS: 15000, // Timeout after 15s for reliable Atlas connection
+      socketTimeoutMS: 45000,
+      connectTimeoutMS: 15000,
+      maxPoolSize: 10
     });
 
     console.log(`✅ MongoDB Connected: ${conn.connection.host} / ${conn.connection.name}`);

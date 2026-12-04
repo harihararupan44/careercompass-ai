@@ -623,7 +623,7 @@ const getCompanyExperiences = async (req, res, next) => {
         expObj.authorName = 'Anonymous Candidate';
         expObj.authorAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${exp._id}`;
       } else {
-        expObj.authorName = exp.user?.name || 'CareerPilot Member';
+        expObj.authorName = exp.user?.name || 'CareerCompass AI Member';
         expObj.authorAvatar = exp.user?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${exp.user?.name || 'User'}`;
       }
       return expObj;

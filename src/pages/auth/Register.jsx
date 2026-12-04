@@ -44,7 +44,7 @@ export default function Register() {
       await register(formData);
       addToast({
         title: 'Account Created Successfully!',
-        message: 'Welcome to CareerPilot AI. Initialized with personalized career pathways.',
+        message: 'Welcome to CareerCompass AI. Initialized with personalized career pathways.',
         type: 'success'
       });
       navigate('/dashboard');

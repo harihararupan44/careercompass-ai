@@ -175,6 +175,19 @@ const resumeSchema = new mongoose.Schema(
     version: {
       type: Number,
       default: 1
+    },
+    documentType: {
+      type: String,
+      enum: ['resume', 'lesson_plan', 'transcript', 'job_description', 'other'],
+      default: 'resume'
+    },
+    classificationConfidence: {
+      type: Number,
+      default: 1.0
+    },
+    classificationWarning: {
+      type: String,
+      default: null
     }
   },
   {

@@ -11,6 +11,26 @@ const mockQuestionItemSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Question text snapshot is required']
     },
+    category: {
+      type: String,
+      default: 'Technical'
+    },
+    difficulty: {
+      type: String,
+      default: 'Beginner'
+    },
+    expectedTopics: {
+      type: [String],
+      default: []
+    },
+    hint: {
+      type: String,
+      default: ''
+    },
+    modelAnswer: {
+      type: String,
+      default: ''
+    },
     answer: {
       type: String,
       default: ''
@@ -18,6 +38,18 @@ const mockQuestionItemSchema = new mongoose.Schema(
     answeredAt: {
       type: Date,
       default: null
+    },
+    score: {
+      type: Number,
+      default: null
+    },
+    feedback: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null
+    },
+    skipped: {
+      type: Boolean,
+      default: false
     }
   },
   { _id: true }
@@ -43,6 +75,12 @@ const mockInterviewSchema = new mongoose.Schema(
       required: false,
       index: true
     },
+    resume: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Resume',
+      required: false,
+      index: true
+    },
     title: {
       type: String,
       required: [true, 'Mock interview title is required'],
@@ -50,8 +88,30 @@ const mockInterviewSchema = new mongoose.Schema(
     },
     interviewType: {
       type: String,
-      enum: ['HR', 'Technical', 'Behavioral', 'Mixed'],
       default: 'Mixed'
+    },
+    difficulty: {
+      type: String,
+      enum: ['Beginner', 'Intermediate', 'Advanced', 'Adaptive'],
+      default: 'Beginner',
+      index: true
+    },
+    currentDifficulty: {
+      type: String,
+      enum: ['Beginner', 'Intermediate', 'Advanced'],
+      default: 'Beginner'
+    },
+    questionCount: {
+      type: Number,
+      default: 5
+    },
+    currentQuestionIndex: {
+      type: Number,
+      default: 0
+    },
+    timerSeconds: {
+      type: Number,
+      default: 0
     },
     questions: {
       type: [mockQuestionItemSchema],
@@ -75,6 +135,50 @@ const mockInterviewSchema = new mongoose.Schema(
       type: String,
       default: '',
       trim: true
+    },
+    company: {
+      type: String,
+      default: '',
+      trim: true
+    },
+    role: {
+      type: String,
+      default: '',
+      trim: true
+    },
+    targetRole: {
+      type: String,
+      default: '',
+      trim: true
+    },
+    experienceLevel: {
+      type: String,
+      default: 'Entry / Fresher-Friendly'
+    },
+    score: {
+      type: Number,
+      default: null,
+      min: 0,
+      max: 100
+    },
+    skillBreakdown: {
+      type: Map,
+      of: Number,
+      default: {}
+    },
+    weaknesses: {
+      type: [String],
+      default: []
+    },
+    resolvedWeaknesses: {
+      type: [String],
+      default: []
+    },
+    actionPlan: {
+      studyRecommendations: { type: [String], default: [] },
+      practiceChallenge: { type: String, default: '' },
+      suggestedQuestions: { type: [String], default: [] },
+      nextFocus: { type: String, default: '' }
     }
   },
   {

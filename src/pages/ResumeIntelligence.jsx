@@ -78,6 +78,9 @@ export default function ResumeIntelligence() {
       version: backendResume.version || 1,
       keywords: keywordItems,
       skills: allSkills,
+      documentType: backendResume.documentType || 'resume',
+      classificationWarning: backendResume.classificationWarning || null,
+      classificationConfidence: backendResume.classificationConfidence || 1.0,
       extractedData: {
         name: user?.name || 'Candidate',
         email: user?.email || '',
@@ -249,63 +252,47 @@ export default function ResumeIntelligence() {
     setIsUploading(true);
 
     try {
-      let fileText = '';
-      try {
-        fileText = await file.text();
-      } catch (readErr) {
-        console.warn('Could not read text directly from file:', readErr);
+      // 1. Convert file to Base64 to support real PDF parsing on backend
+      const fileBase64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+
+      // Also read text if plain text or markdown
+      let textContent = '';
+      if (file.type?.includes('text') || file.name.endsWith('.txt') || file.name.endsWith('.md') || file.name.endsWith('.json')) {
+        try {
+          textContent = await file.text();
+        } catch (tErr) {}
       }
 
-      let parsedSkills = [];
-      let parsedSummary = '';
-      let parsedExperience = [];
-      let parsedProjects = [];
+      // 2. Call backend server-side parser and document classifier
+      const parseRes = await resumeApi.parseAndClassify({
+        fileBase64,
+        textContent,
+        fileName: file.name,
+        fileType: file.type
+      });
 
-      if (fileText && fileText.trim().length > 5) {
-        const lines = fileText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-        parsedSummary = lines.slice(0, 2).join(' ').slice(0, 300);
+      const parsedData = parseRes.parsedData || {};
+      const isDocResume = parseRes.isResume !== false;
 
-        const skillsLine = lines.find(l => /^skills\s*[:\-]/i.test(l));
-        if (skillsLine) {
-          parsedSkills = skillsLine.replace(/^skills\s*[:\-]/i, '').split(/[,;•|]/).map(s => s.trim()).filter(Boolean);
-        } else {
-          parsedSkills = lines.slice(2, 6).flatMap(l => l.split(/[,;•|]/).map(s => s.trim()).filter(s => s.length >= 2 && s.length <= 35));
-        }
-
-        const expLine = lines.find(l => /^experience\s*[:\-]/i.test(l));
-        if (expLine) {
-          parsedExperience = [{
-            role: 'Software Role',
-            company: 'Previous Company',
-            description: expLine.replace(/^experience\s*[:\-]/i, '').trim()
-          }];
-        } else if (lines.length >= 4) {
-          parsedExperience = [{
-            role: 'Software Role',
-            company: 'Organization',
-            description: lines.slice(4, 8).join(' ')
-          }];
-        }
-
-        const projLine = lines.find(l => /^projects?\s*[:\-]/i.test(l));
-        if (projLine) {
-          parsedProjects = [{
-            title: 'Project',
-            description: projLine.replace(/^projects?\s*[:\-]/i, '').trim(),
-            technologies: parsedSkills.slice(0, 3)
-          }];
-        }
-      }
-
+      // 3. Create resume record on backend
       const titleWithoutExt = file.name.replace(/\.[^/.]+$/, '');
       const newResumePayload = {
         title: titleWithoutExt,
         fileName: file.name,
-        summary: parsedSummary || `Uploaded resume: ${file.name}`,
-        skills: parsedSkills.length > 0 ? parsedSkills : ['Software Engineering'],
-        experience: parsedExperience,
-        projects: parsedProjects,
-        isActive: true
+        summary: parsedData.summary || `Uploaded document: ${file.name}`,
+        skills: Array.isArray(parsedData.skills) ? parsedData.skills : [],
+        experience: Array.isArray(parsedData.experience) ? parsedData.experience : [],
+        projects: Array.isArray(parsedData.projects) ? parsedData.projects : [],
+        education: Array.isArray(parsedData.education) ? parsedData.education : [],
+        documentType: parseRes.documentType || (isDocResume ? 'resume' : 'other'),
+        classificationConfidence: parseRes.confidence || 1.0,
+        classificationWarning: parseRes.warningMessage || null,
+        isActive: isDocResume
       };
 
       if (isAuthenticated) {
@@ -315,17 +302,27 @@ export default function ResumeIntelligence() {
           setActiveResumeId(newId);
           await loadResumes();
           await runResumeAnalysis(newId);
-          addToast({
-            title: 'Resume Uploaded & Analyzed',
-            message: `Parsed "${res.resume.title}" and generated AI intelligence.`,
-            type: 'success'
-          });
+
+          if (!isDocResume) {
+            addToast({
+              title: 'Non-Resume Document',
+              message: parseRes.warningMessage || 'This document appears to be a lesson plan rather than a resume. Upload a resume/CV for accurate resume analysis.',
+              type: 'warning'
+            });
+          } else {
+            addToast({
+              title: 'Resume Uploaded & Analyzed',
+              message: `Parsed "${res.resume.title}" with verified technical extraction.`,
+              type: 'success'
+            });
+          }
         }
       }
     } catch (err) {
+      console.error('Upload processing error:', err);
       addToast({
         title: 'Upload Error',
-        message: err.message || 'Could not process resume upload',
+        message: err.message || 'Could not process document upload',
         type: 'error'
       });
     } finally {
@@ -391,20 +388,21 @@ export default function ResumeIntelligence() {
   }
 
   // Dynamic AI intelligence metrics derived from actual backend AI analysis
-  const overallScore = aiAnalysis?.overallScore !== undefined ? aiAnalysis.overallScore : (resumeData?.skills?.length > 0 ? 65 : 30);
-  const atsScore = aiAnalysis?.atsScore !== undefined ? aiAnalysis.atsScore : 60;
-  const skillsScore = aiAnalysis?.skillsScore !== undefined ? aiAnalysis.skillsScore : 55;
-  const impactScore = aiAnalysis?.impactScore !== undefined ? aiAnalysis.impactScore : 50;
-  const formattingScore = aiAnalysis?.formattingScore !== undefined ? aiAnalysis.formattingScore : 65;
+  const isNonResume = aiAnalysis?.isResume === false || (resumeData?.documentType && resumeData.documentType !== 'resume');
+  const overallScore = isNonResume ? 0 : (aiAnalysis?.overallScore !== undefined ? aiAnalysis.overallScore : (resumeData?.skills?.length > 0 ? 65 : 15));
+  const atsScore = isNonResume ? 0 : (aiAnalysis?.atsScore !== undefined ? aiAnalysis.atsScore : 25);
+  const skillsScore = isNonResume ? 0 : (aiAnalysis?.skillsScore !== undefined ? aiAnalysis.skillsScore : 20);
+  const impactScore = isNonResume ? 0 : (aiAnalysis?.impactScore !== undefined ? aiAnalysis.impactScore : 15);
+  const formattingScore = isNonResume ? 0 : (aiAnalysis?.formattingScore !== undefined ? aiAnalysis.formattingScore : 30);
 
-  const targetRole = 'Software Engineer / Full Stack';
-  const targetJobMatchScore = Math.min(98, Math.max(30, Math.round((overallScore + skillsScore) / 2)));
-  const matchedSkillsList = resumeData?.skills && resumeData.skills.length > 0
-    ? resumeData.skills
-    : ['General Development'];
+  const userTargetRole = user?.targetRole || 'Software Engineer';
+  const aiSuggestedRole = isNonResume ? 'N/A (Non-Resume Document)' : (aiAnalysis?.suggestedRole || null);
+  const targetRole = userTargetRole;
+  const targetJobMatchScore = isNonResume ? 0 : Math.round((overallScore + skillsScore) / 2);
+  const matchedSkillsList = Array.isArray(resumeData?.skills) ? resumeData.skills : [];
   const missingSkillsList = aiAnalysis?.missingSkills && aiAnalysis.missingSkills.length > 0
     ? aiAnalysis.missingSkills
-    : ['Kubernetes (K8s)', 'Apache Kafka', 'System Design & Architecture', 'Terraform', 'gRPC'];
+    : (isNonResume ? ['Upload a Resume/CV for skill evaluation'] : ['Kubernetes (K8s)', 'Apache Kafka', 'System Design & Architecture', 'Terraform', 'gRPC']);
 
   // Prioritized Improvements List from live AI
   const prioritizedImprovements = aiAnalysis?.improvements && aiAnalysis.improvements.length > 0
@@ -542,6 +540,23 @@ export default function ResumeIntelligence() {
         </div>
       )}
 
+      {/* Non-Resume Warning Alert */}
+      {isNonResume && (
+        <div className="p-4 bg-amber-50 dark:bg-amber-950/60 rounded-2xl border border-amber-300 dark:border-amber-700/80 shadow-xs flex items-start gap-3">
+          <div className="p-2 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 shrink-0">
+            <AlertTriangle className="w-5 h-5" />
+          </div>
+          <div className="space-y-1">
+            <h4 className="text-sm font-bold text-amber-900 dark:text-amber-200">
+              Non-Resume Document Detected ({resumeData?.documentType ? resumeData.documentType.replace('_', ' ').toUpperCase() : 'ACADEMIC DOCUMENT'})
+            </h4>
+            <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed font-medium">
+              {aiAnalysis?.warningMessage || resumeData?.classificationWarning || "This document appears to be a lesson plan rather than a resume. Upload a resume/CV for accurate resume analysis."}
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* 2. Resume File Metadata Banner */}
       <div className="p-3.5 sm:p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -563,12 +578,23 @@ export default function ResumeIntelligence() {
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-3 text-[11px] text-slate-400 mt-0.5">
+            <div className="flex items-center gap-3 text-[11px] text-slate-400 mt-0.5 flex-wrap">
               <span>File: {resumeData?.fileName || 'Resume.pdf'}</span>
               <span>•</span>
               <span>Skills Detected: {matchedSkillsList.length}</span>
               <span>•</span>
-              <span className="text-indigo-600 dark:text-indigo-400 font-medium">Target: {targetRole}</span>
+              <span className="text-indigo-600 dark:text-indigo-400 font-medium">
+                Your Target: <strong className="text-slate-700 dark:text-slate-200">{userTargetRole}</strong>
+              </span>
+              {aiSuggestedRole && (
+                <>
+                  <span>•</span>
+                  <span className="inline-flex items-center gap-1 text-purple-700 dark:text-purple-300 font-medium bg-purple-50 dark:bg-purple-950/60 px-2 py-0.5 rounded-md border border-purple-200/80 dark:border-purple-800/80">
+                    <Sparkles className="w-3 h-3 text-purple-500" />
+                    <span>AI Suggested: {aiSuggestedRole}</span>
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -858,28 +884,54 @@ export default function ResumeIntelligence() {
         <div className="space-y-6 animate-in fade-in duration-200">
           {/* Target Role Match Card */}
           <div className="p-5 sm:p-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                  Target Job Match
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
+                  Target Job Match & Role Alignment
                 </span>
-                <div className="flex items-center gap-3">
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                    {targetRole}
-                  </h3>
-                  <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                    {targetJobMatchScore}% Match
+                <div className="flex items-center gap-3 flex-wrap">
+                  <div>
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">Your Target Role (Profile)</span>
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
+                      {userTargetRole}
+                    </h3>
+                  </div>
+                  <span className={`px-2.5 py-0.5 text-xs font-bold rounded-full border self-center ${
+                    isNonResume
+                      ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                      : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
+                  }`}>
+                    {isNonResume ? 'Unsuitable (Non-Resume Document)' : `${targetJobMatchScore}% Match`}
                   </span>
                 </div>
               </div>
 
-              <button
-                onClick={() => navigate('/jobs')}
-                className="self-start sm:self-auto flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-all shadow-xs"
-              >
-                <Briefcase className="w-3.5 h-3.5" />
-                <span>View Matching Jobs</span>
-              </button>
+              <div className="flex items-center gap-3 self-start sm:self-auto flex-wrap">
+                {aiSuggestedRole && (
+                  <div className="px-3 py-1.5 bg-purple-50 dark:bg-purple-950/40 border border-purple-200/80 dark:border-purple-800/80 rounded-xl text-left">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 flex items-center gap-1">
+                      <Sparkles className="w-3 h-3" />
+                      <span>AI Suggested Role</span>
+                    </span>
+                    <span className="text-xs font-bold text-purple-900 dark:text-purple-200">{aiSuggestedRole}</span>
+                  </div>
+                )}
+                <button
+                  onClick={() => navigate('/jd-analyzer')}
+                  className="self-start sm:self-auto flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 rounded-xl transition-all shadow-2xs"
+                  title="Run deep 5-pillar match against a specific Job Description"
+                >
+                  <Target className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                  <span>Analyze Specific JD</span>
+                </button>
+                <button
+                  onClick={() => navigate('/jobs')}
+                  className="self-start sm:self-auto flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-all shadow-xs"
+                >
+                  <Briefcase className="w-3.5 h-3.5" />
+                  <span>View Matching Jobs</span>
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">

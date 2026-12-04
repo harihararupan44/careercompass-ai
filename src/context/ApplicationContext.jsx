@@ -78,7 +78,7 @@ export function ApplicationProvider({ children }) {
       meetingUrl,
       interviewLocation,
       interviewRound: app.interviewRound || (app.status === 'Interview' ? `${interviewType || 'Technical'} Interview` : null),
-      resumeUsed: app.resume?.fileName || app.resume?.title || 'Primary_Resume.pdf',
+      resumeUsed: app.resume?.fileName || app.resume?.title || (typeof app.resumeUsed === 'string' ? app.resumeUsed : null),
       matchingSkills: app.matchingSkills || ['React', 'JavaScript', 'Node.js', 'Git', 'REST APIs'],
       missingSkills: app.missingSkills || ['Kubernetes', 'Apache Kafka'],
       notes: app.notes || '',
@@ -137,6 +137,8 @@ export function ApplicationProvider({ children }) {
       applicationDate: newApp.applicationDate || new Date().toISOString().split('T')[0],
       deadline: newApp.deadline || null,
       followUpDate: newApp.followUpDate || null,
+      resume: newApp.resumeId || newApp.resume || null,
+      resumeUsed: newApp.resumeUsed || null,
       notes: newApp.notes || 'Added from application tracker',
       jobDescription: newApp.jobDescription || 'Standard software engineering position requirements.',
       matchingSkills: newApp.matchingSkills || ['React', 'JavaScript', 'Node.js', 'Git'],
@@ -306,6 +308,52 @@ export function ApplicationProvider({ children }) {
     }
   };
 
+  const batchChangeStatus = async (ids, newStatus) => {
+    try {
+      if (isAuthenticated && ids.length > 0) {
+        await applicationApi.batchUpdateStatus(ids, newStatus);
+        await loadApplications();
+      } else {
+        setApplications(prev => prev.map(app => (ids.includes(app.id) ? { ...app, status: newStatus } : app)));
+      }
+      addToast({
+        title: 'Batch Update Complete',
+        message: `Updated status to ${newStatus} for ${ids.length} applications.`,
+        type: 'success'
+      });
+    } catch (err) {
+      console.error('Failed batch update:', err);
+      addToast({
+        title: 'Batch Update Failed',
+        message: err.message || 'Could not update selected applications',
+        type: 'error'
+      });
+    }
+  };
+
+  const batchDeleteApplications = async (ids) => {
+    try {
+      if (isAuthenticated && ids.length > 0) {
+        await applicationApi.batchDelete(ids);
+        await loadApplications();
+      } else {
+        setApplications(prev => prev.filter(app => !ids.includes(app.id)));
+      }
+      addToast({
+        title: 'Batch Deleted',
+        message: `Removed ${ids.length} applications.`,
+        type: 'info'
+      });
+    } catch (err) {
+      console.error('Failed batch delete:', err);
+      addToast({
+        title: 'Batch Delete Failed',
+        message: err.message || 'Could not delete selected applications',
+        type: 'error'
+      });
+    }
+  };
+
   const updateNotes = async (id, notes) => {
     setApplications(prev => prev.map(app => {
       if (app.id === id || app._id === id) {
@@ -424,6 +472,8 @@ export function ApplicationProvider({ children }) {
       updateApplication,
       changeStatus,
       deleteApplication,
+      batchChangeStatus,
+      batchDeleteApplications,
       updateNotes,
       getApplicationById,
       mapBackendAppToView,

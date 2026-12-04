@@ -37,11 +37,38 @@ const applicationSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: {
-        values: ['Applied', 'Screening', 'Interview', 'Offer', 'Rejected', 'Withdrawn'],
+        values: ['Saved', 'Applied', 'Screening', 'Interview', 'Offer', 'Rejected', 'Withdrawn'],
         message: '{VALUE} is not a valid application status'
       },
       default: 'Applied',
       index: true
+    },
+    matchScore: {
+      type: Number,
+      default: 75,
+      min: 0,
+      max: 100
+    },
+    jobDescription: {
+      type: String,
+      default: '',
+      trim: true
+    },
+    jdUrl: {
+      type: String,
+      default: '',
+      trim: true
+    },
+    interviewRounds: {
+      type: [
+        {
+          roundName: { type: String, default: '' },
+          date: { type: Date, default: null },
+          status: { type: String, default: 'Scheduled' },
+          notes: { type: String, default: '' }
+        }
+      ],
+      default: []
     },
     appliedDate: {
       type: Date,

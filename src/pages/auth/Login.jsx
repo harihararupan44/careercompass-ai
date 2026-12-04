@@ -28,7 +28,7 @@ export default function Login() {
       const result = await login(email.trim(), password);
       addToast({
         title: `Welcome back, ${result.user?.name || 'Alex'}!`,
-        message: 'Successfully signed into CareerPilot AI.',
+        message: 'Successfully signed into CareerCompass AI.',
         type: 'success'
       });
       navigate('/dashboard');

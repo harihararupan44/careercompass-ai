@@ -23,10 +23,10 @@ export default function AuthLayout() {
         {/* Brand Logo */}
         <div className="relative z-10">
           <NavLink to="/" className="inline-flex items-center gap-3">
-            <div className="flex items-center justify-center w-10 h-10 rounded-2xl bg-indigo-600 shadow-lg shadow-indigo-500/30">
-              <Compass className="w-6 h-6 text-white" />
+            <div className="flex items-center justify-center w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-teal-500 shadow-lg shadow-indigo-500/30 text-white">
+              <Compass className="w-6 h-6" />
             </div>
-            <span className="text-xl font-bold tracking-tight">CareerPilot <span className="text-indigo-400">AI</span></span>
+            <span className="text-2xl font-extrabold tracking-tight">CareerCompass <span className="text-indigo-400">AI</span></span>
           </NavLink>
         </div>
 
@@ -34,11 +34,11 @@ export default function AuthLayout() {
         <div className="relative z-10 my-8 sm:my-auto max-w-md">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-semibold mb-4">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>AI Career Copilot for Students</span>
+            <span>Find Your Direction. Build Your Future.</span>
           </div>
 
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight">
-            Supercharge your tech job search from application to offer.
+            Elevate your career trajectory with precision AI intelligence.
           </h1>
 
           <p className="mt-4 text-sm sm:text-base text-indigo-200/80 leading-relaxed">
@@ -65,7 +65,7 @@ export default function AuthLayout() {
         {/* Student Testimonial Quote */}
         <div className="relative z-10 p-4 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 text-xs">
           <p className="text-indigo-100 italic">
-            "CareerPilot AI helped me identify missing Distributed Systems keywords and prep for my Stripe onsite. Landed my dream new grad offer!"
+            "CareerCompass AI helped me identify missing Distributed Systems keywords and prep for my Stripe onsite. Landed my dream new grad offer!"
           </p>
           <div className="mt-2.5 flex items-center gap-2">
             <div className="w-6 h-6 rounded-full bg-indigo-400 text-slate-900 font-bold flex items-center justify-center text-[10px]">

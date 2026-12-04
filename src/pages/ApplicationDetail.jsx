@@ -306,6 +306,12 @@ export default function ApplicationDetail() {
                 <span className="flex items-center gap-1">
                   <Calendar className="w-3.5 h-3.5" /> Applied on {formatDate(application.appliedDate || application.applicationDate)}
                 </span>
+                {(application.resume?.fileName || application.resume?.title || application.resumeUsed) && (
+                  <span className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                    <FileText className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>Resume: {application.resume?.fileName || application.resume?.title || application.resumeUsed}</span>
+                  </span>
+                )}
                 {interviewScheduledDate && (
                   <span className="flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-2.5 py-0.5 rounded-full border border-amber-200 dark:border-amber-800/60">
                     <Clock className="w-3.5 h-3.5" /> Interview: {formatInterviewDate(interviewScheduledDate)} {formatInterviewTime(interviewScheduledDate) && `at ${formatInterviewTime(interviewScheduledDate)}`}

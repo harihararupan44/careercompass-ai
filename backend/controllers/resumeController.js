@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
 const Resume = require('../models/Resume');
+const { classifyDocument } = require('../services/documentClassifier');
+const { parseAndClassifyDocument } = require('../services/documentParser');
 
 /**
  * @route   POST /api/resumes
@@ -21,7 +23,10 @@ const createResume = async (req, res, next) => {
       fileName,
       fileUrl,
       isActive,
-      version
+      version,
+      documentType,
+      classificationConfidence,
+      classificationWarning
     } = req.body;
 
     // 1. Validation
@@ -32,7 +37,27 @@ const createResume = async (req, res, next) => {
       });
     }
 
-    // 2. Determine active status
+    // 2. Classify document if not already specified
+    let docType = documentType;
+    let warningMsg = classificationWarning || null;
+    let confidence = typeof classificationConfidence === 'number' ? classificationConfidence : 1.0;
+
+    if (!docType) {
+      const combinedText = [
+        title || '',
+        summary ? `Summary: ${summary}` : '',
+        Array.isArray(skills) && skills.length > 0 ? `Technical Skills: ${skills.join(', ')}` : '',
+        Array.isArray(experience) && experience.length > 0 ? `Work Experience: ${experience.map(e => `${e.role || ''} ${e.company || ''} ${e.description || ''}`).join(' ')}` : '',
+        Array.isArray(education) && education.length > 0 ? `Education: ${education.map(ed => `${ed.degree || ''} ${ed.institution || ''}`).join(' ')}` : '',
+        Array.isArray(projects) && projects.length > 0 ? `Projects: ${projects.map(p => `${p.title || ''} ${p.description || ''}`).join(' ')}` : ''
+      ].filter(Boolean).join('\n');
+      const cls = classifyDocument(combinedText, fileName);
+      docType = cls.documentType;
+      warningMsg = cls.warningMessage;
+      confidence = cls.confidence;
+    }
+
+    // 3. Determine active status
     const existingCount = await Resume.countDocuments({ user: userId });
     let shouldBeActive = false;
 
@@ -42,7 +67,7 @@ const createResume = async (req, res, next) => {
       await Resume.updateMany({ user: userId }, { isActive: false });
     }
 
-    // 3. Format structured payload
+    // 4. Format structured payload
     const resumeData = {
       user: userId,
       title: title.trim(),
@@ -70,7 +95,10 @@ const createResume = async (req, res, next) => {
       fileName: fileName ? String(fileName).trim() : '',
       fileUrl: fileUrl ? String(fileUrl).trim() : '',
       isActive: shouldBeActive,
-      version: typeof version === 'number' && version > 0 ? version : 1
+      version: typeof version === 'number' && version > 0 ? version : 1,
+      documentType: docType || 'resume',
+      classificationConfidence: confidence,
+      classificationWarning: warningMsg
     };
 
     const resume = await Resume.create(resumeData);
@@ -375,11 +403,34 @@ const setActiveResume = async (req, res, next) => {
   }
 };
 
+/**
+ * @route   POST /api/resumes/parse-and-classify
+ * @desc    Extract text, classify document, and extract structured resume data
+ * @access  Private (Protected)
+ */
+const parseAndClassifyResume = async (req, res, next) => {
+  try {
+    const { fileBase64, textContent, fileName, fileType } = req.body;
+
+    const result = await parseAndClassifyDocument({
+      fileBase64,
+      textContent,
+      fileName,
+      fileType
+    });
+
+    return res.status(200).json(result);
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createResume,
   getResumes,
   getResumeById,
   updateResume,
   deleteResume,
-  setActiveResume
+  setActiveResume,
+  parseAndClassifyResume
 };

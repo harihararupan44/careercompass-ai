@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
 const Job = require('../models/Job');
+const Resume = require('../models/Resume');
+const matchingEngine = require('../services/matchingEngine');
 
 /**
  * @route   GET /api/jobs
@@ -106,9 +108,42 @@ const getJobs = async (req, res, next) => {
 
     const totalPages = Math.ceil(total / limitNum) || 1;
 
+    // Calculate real candidate fit score if authenticated
+    let activeResume = null;
+    if (req.user && req.user._id) {
+      activeResume = await Resume.findOne({ user: req.user._id, isActive: true }) || await Resume.findOne({ user: req.user._id });
+    }
+
+    const enrichedJobs = jobs.map((job) => {
+      const jobObj = job.toObject();
+      if (activeResume) {
+        const match = matchingEngine.calculateJobMatch(activeResume, jobObj);
+        jobObj.fitScore = match.matchScore;
+        jobObj.matchingSkills = match.matchedSkills;
+        jobObj.missingSkills = match.missingRequiredSkills;
+        jobObj.insights = {
+          whyMatch: match.summary,
+          potentialGap: match.missingRequiredSkills.length > 0
+            ? `Demonstrate verified experience with ${match.missingRequiredSkills.slice(0, 2).join(', ')}.`
+            : 'Strong coverage across core required technical stack.',
+          suggestedAction: match.recommendations[0] || 'Review system design fundamentals and prepare STAR interview responses.'
+        };
+      } else {
+        jobObj.fitScore = 0;
+        jobObj.matchingSkills = [];
+        jobObj.missingSkills = job.skills || [];
+        jobObj.insights = {
+          whyMatch: 'Upload an active resume to view your personalized fit score.',
+          potentialGap: 'No candidate resume available for skill comparison.',
+          suggestedAction: 'Upload a resume in Resume Intelligence to calculate your alignment.'
+        };
+      }
+      return jobObj;
+    });
+
     return res.status(200).json({
       success: true,
-      jobs,
+      jobs: enrichedJobs,
       pagination: {
         page: pageNum,
         limit: limitNum,
@@ -146,9 +181,27 @@ const getJobById = async (req, res, next) => {
       });
     }
 
+    const jobObj = job.toObject();
+    if (req.user && req.user._id) {
+      const activeResume = await Resume.findOne({ user: req.user._id, isActive: true }) || await Resume.findOne({ user: req.user._id });
+      if (activeResume) {
+        const match = matchingEngine.calculateJobMatch(activeResume, jobObj);
+        jobObj.fitScore = match.matchScore;
+        jobObj.matchingSkills = match.matchedSkills;
+        jobObj.missingSkills = match.missingRequiredSkills;
+        jobObj.insights = {
+          whyMatch: match.summary,
+          potentialGap: match.missingRequiredSkills.length > 0
+            ? `Demonstrate verified experience with ${match.missingRequiredSkills.slice(0, 2).join(', ')}.`
+            : 'Strong coverage across core required technical stack.',
+          suggestedAction: match.recommendations[0] || 'Review system design fundamentals and prepare STAR interview responses.'
+        };
+      }
+    }
+
     return res.status(200).json({
       success: true,
-      job
+      job: jobObj
     });
   } catch (error) {
     next(error);
@@ -232,7 +285,7 @@ const createJob = async (req, res, next) => {
       applicationUrl: applicationUrl ? String(applicationUrl).trim() : '',
       postedDate: postedDate ? new Date(postedDate) : new Date(),
       deadline: deadline ? new Date(deadline) : null,
-      source: source ? String(source).trim() : 'CareerPilot',
+      source: source ? String(source).trim() : 'CareerCompass AI',
       isActive: true
     };
 

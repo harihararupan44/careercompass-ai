@@ -156,7 +156,7 @@ export default function JobDetail() {
       matchingSkills: job.skills ? job.skills.slice(0, 4) : [],
       missingSkills: job.skills ? job.skills.slice(4, 7) : [],
       jobDescription: job.description,
-      notes: `Discovered from CareerPilot Job Details (${job.title} at ${job.company})`
+      notes: `Discovered from CareerCompass AI Job Details (${job.title} at ${job.company})`
     });
     addToast({ title: 'Application Added', message: 'Tracked in your pipeline!', type: 'success' });
     navigate(`/applications/${newApp.id}`);

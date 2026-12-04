@@ -21,7 +21,7 @@ const formatGuidancePerson = (profileDoc, userDoc = null) => {
     : profileDoc.user
     ? profileDoc.user.toString()
     : profileDoc.id;
-  const name = user.name || profileDoc.name || 'CareerPilot Guide';
+  const name = user.name || profileDoc.name || 'CareerCompass AI Guide';
 
   return {
     _id: userId,

@@ -8,7 +8,9 @@ const {
   getApplicationById,
   updateApplication,
   updateApplicationStatus,
-  deleteApplication
+  deleteApplication,
+  batchUpdateStatus,
+  batchDeleteApplications
 } = require('../controllers/applicationController');
 
 const { protect } = require('../middleware/authMiddleware');
@@ -33,6 +35,20 @@ router.get('/', protect, getApplications);
  * @access  Private
  */
 router.get('/stats', protect, getApplicationStats);
+
+/**
+ * @route   PATCH /api/applications/batch-status
+ * @desc    Batch update status of multiple applications
+ * @access  Private
+ */
+router.patch('/batch-status', protect, batchUpdateStatus);
+
+/**
+ * @route   POST /api/applications/batch-delete
+ * @desc    Batch delete multiple applications
+ * @access  Private
+ */
+router.post('/batch-delete', protect, batchDeleteApplications);
 
 /**
  * @route   GET /api/applications/:id

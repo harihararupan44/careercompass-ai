@@ -5,6 +5,8 @@ const {
   improveResumeHandler,
   analyzeJobHandler,
   matchResumeJobHandler,
+  getJdAnalysisHistoryHandler,
+  getJdAnalysisByIdHandler,
   analyzeSkillGapHandler,
   getCareerRecommendationsHandler,
   generateInterviewQuestionsHandler,
@@ -23,6 +25,8 @@ router.post('/resume/improve', improveResumeHandler);
 // 2. Job Description & Matching AI Endpoints
 router.post('/job/analyze', analyzeJobHandler);
 router.post('/job/match', matchResumeJobHandler);
+router.get('/job/history', getJdAnalysisHistoryHandler);
+router.get('/job/history/:id', getJdAnalysisByIdHandler);
 
 // 3. Career Intelligence & Skill Gap Endpoints
 router.post('/career/skill-gap', analyzeSkillGapHandler);

@@ -4,6 +4,7 @@ import Sidebar from '../components/common/Sidebar';
 import Navbar from '../components/common/Navbar';
 import ToastContainer from '../components/common/Toast';
 import AddApplicationModal from '../components/applications/AddApplicationModal';
+import ErrorBoundary from '../components/common/ErrorBoundary';
 import { useApplications } from '../context/ApplicationContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -26,7 +27,7 @@ export default function AppLayout() {
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin" />
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Initializing CareerPilot session...
+            Initializing CareerCompass AI session...
           </span>
         </div>
       </div>
@@ -57,7 +58,9 @@ export default function AppLayout() {
         {/* Dynamic Route Content */}
         <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="max-w-7xl mx-auto space-y-6">
-            <Outlet context={{ onOpenAddModal: handleOpenAddModal }} />
+            <ErrorBoundary>
+              <Outlet context={{ onOpenAddModal: handleOpenAddModal }} />
+            </ErrorBoundary>
           </div>
         </main>
       </div>

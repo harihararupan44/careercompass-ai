@@ -18,6 +18,10 @@ const dashboardRoutes = require('./dashboardRoutes');
 const analyticsRoutes = require('./analyticsRoutes');
 const aiRoutes = require('./aiRoutes');
 const notificationRoutes = require('./notificationRoutes');
+const playbookRoutes = require('./playbookRoutes');
+const prepWorkspaceRoutes = require('./prepWorkspaceRoutes');
+const hiredJourneyRoutes = require('./hiredJourneyRoutes');
+const marketSkillRoutes = require('./marketSkillRoutes');
 
 // Mount health check route
 router.use('/health', healthRoutes);
@@ -39,6 +43,19 @@ router.use('/jobs', jobRoutes);
 
 // Mount application tracker routes
 router.use('/applications', applicationRoutes);
+
+// Mount company playbooks (CareerCompass AI Feature D)
+router.use('/company-playbooks', playbookRoutes);
+router.use('/playbooks', playbookRoutes);
+
+// Mount role & company prep workspace
+router.use('/company-prep', prepWorkspaceRoutes);
+
+// Mount hired journeys (CareerCompass AI Feature H)
+router.use('/hired-journeys', hiredJourneyRoutes);
+
+// Mount market skills demand (CareerCompass AI Feature C)
+router.use('/market-skills', marketSkillRoutes);
 
 // Mount interview preparation routes
 router.use('/interviews', interviewRoutes);
@@ -74,7 +91,7 @@ router.use('/notifications', notificationRoutes);
 router.get('/', (req, res) => {
   res.status(200).json({
     success: true,
-    message: 'Welcome to CareerPilot AI REST API',
+    message: 'Welcome to CareerCompass AI REST API',
     documentation: '/api/health',
     endpoints: {
       health: '/api/health',

@@ -1,4 +1,4 @@
-// Mock AI Service for CareerPilot AI
+// Mock AI Service for CareerCompass AI
 import { mockQuestionsBank } from '../data/mockInterviews.js';
 
 export const mockAiService = {

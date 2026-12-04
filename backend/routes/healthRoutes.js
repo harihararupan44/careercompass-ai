@@ -12,7 +12,7 @@ router.get('/', (req, res) => {
 
   res.status(200).json({
     success: true,
-    message: 'CareerPilot API is running',
+    message: 'CareerCompass AI API is running',
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development',
     version: '1.0.0',

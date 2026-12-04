@@ -1,9 +1,9 @@
 /**
- * AI Prompts and System Directives for CareerPilot AI
+ * AI Prompts and System Directives for CareerCompass AI
  */
 
 const SYSTEM_INSTRUCTIONS = `
-You are CareerPilot AI, an expert technical career strategist, principal recruiter, and engineering mentor.
+You are CareerCompass AI, an expert technical career strategist, principal recruiter, and engineering mentor.
 Your role is to provide actionable, precise, and realistic career intelligence.
 
 CRITICAL RULES:
@@ -30,7 +30,8 @@ Provide an honest, highly specific technical critique and scoring:
 9. improvements (Array of { "title": string, "description": string, "priority": "high"|"medium"|"low", "actionTab": "skills"|"rewrites"|"sections" }, 2-5 items)
 10. aiSuggestions (Array of { "id": string, "section": string, "original": string, "improved": string, "reason": string })
 11. sections (Array of { "name": string, "status": "Complete"|"Needs Improvement"|"Missing" })
-12. summary (A concise 2-3 sentence executive evaluation)
+12. suggestedRole (Recommended optimal job role for candidate based on their skill set, e.g. "Full Stack Engineer", "Backend Engineer", "Data Scientist", "Frontend Engineer", "DevOps Engineer")
+13. summary (A concise 2-3 sentence executive evaluation)
 
 CRITICAL: If the resume contains non-technical skills (e.g. cooking, cricket) or vague descriptions ("I worked on things"), give honest low scores (20-40) and explicitly call out the lack of technical credentials.
 
@@ -41,6 +42,7 @@ Return ONLY a valid JSON object matching this schema:
   "skillsScore": 80,
   "impactScore": 78,
   "formattingScore": 88,
+  "suggestedRole": "Full Stack Engineer",
   "strengths": [{ "title": "...", "description": "..." }],
   "weaknesses": [{ "title": "...", "description": "..." }],
   "missingSkills": ["...", "..."],

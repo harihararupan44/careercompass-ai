@@ -92,6 +92,69 @@ const companySchema = new mongoose.Schema(
         'Cannot have more than 50 skills'
       ]
     },
+    careersUrl: {
+      type: String,
+      default: '',
+      trim: true
+    },
+    hiringCategory: {
+      type: String,
+      default: 'Product Technology',
+      trim: true,
+      index: true
+    },
+    majorProducts: {
+      type: [String],
+      default: []
+    },
+    techAreas: {
+      type: [String],
+      default: []
+    },
+    commonJobFamilies: {
+      type: [String],
+      default: []
+    },
+    entryOpportunities: {
+      type: String,
+      default: ''
+    },
+    interviewStages: [
+      {
+        roundNumber: { type: Number, default: 1 },
+        roundName: { type: String, default: '' },
+        roundType: { type: String, default: 'Technical' },
+        description: { type: String, default: '' },
+        duration: { type: String, default: '45-60 mins' },
+        focusAreas: { type: [String], default: [] }
+      }
+    ],
+    officialResources: [
+      {
+        title: { type: String, default: '' },
+        url: { type: String, default: '' },
+        resourceType: { type: String, default: 'Official Portal' }
+      }
+    ],
+    reportedTopics: {
+      type: [String],
+      default: []
+    },
+    verificationStatus: {
+      type: String,
+      enum: ['Verified', 'Community-Reported', 'Illustrative'],
+      default: 'Verified'
+    },
+    sources: [
+      {
+        title: { type: String, default: '' },
+        url: { type: String, default: '' }
+      }
+    ],
+    lastCheckedDate: {
+      type: Date,
+      default: Date.now
+    },
     isActive: {
       type: Boolean,
       default: true,

@@ -6,9 +6,17 @@ const {
   getResumeById,
   updateResume,
   deleteResume,
-  setActiveResume
+  setActiveResume,
+  parseAndClassifyResume
 } = require('../controllers/resumeController');
 const { protect } = require('../middleware/authMiddleware');
+
+/**
+ * @route   POST /api/resumes/parse-and-classify
+ * @desc    Parse uploaded file and classify document type
+ * @access  Private
+ */
+router.post('/parse-and-classify', protect, parseAndClassifyResume);
 
 /**
  * @route   POST /api/resumes

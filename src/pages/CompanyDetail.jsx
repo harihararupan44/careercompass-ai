@@ -664,14 +664,14 @@ export default function CompanyDetail() {
               No alumni found yet for {company.name}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Be the first CareerPilot member to share your career profile with this company!
+              Be the first CareerCompass AI member to share your career profile with this company!
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {people.map((person) => {
               const personId = person._id || person.id || (person.user?._id || person.user);
-              const displayName = person.name || person.user?.name || 'CareerPilot Member';
+              const displayName = person.name || person.user?.name || 'CareerCompass AI Member';
               const displayRole = person.targetRole || person.headline || person.role || 'Software Engineer';
               const displayCollege = person.education?.[0]?.institution || person.college || 'Engineering Alumni';
 

@@ -16,7 +16,7 @@ const formatPublicPerson = (profileDoc, userDoc = null) => {
 
   const user = userDoc || profileDoc.user || {};
   const userId = user._id ? user._id.toString() : profileDoc.user ? profileDoc.user.toString() : profileDoc.id;
-  const name = user.name || profileDoc.name || 'CareerPilot Student';
+  const name = user.name || profileDoc.name || 'CareerCompass AI Member';
 
   return {
     id: userId,
@@ -164,6 +164,7 @@ const getPeople = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
+      data: people,
       people,
       pagination: {
         page: pageNum,
@@ -219,7 +220,9 @@ const getPublicProfile = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      person
+      data: person,
+      person,
+      profile: person
     });
   } catch (error) {
     next(error);

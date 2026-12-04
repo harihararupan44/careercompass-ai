@@ -256,13 +256,28 @@ export default function ApplicationCard({
             </div>
           </div>
         )}
+
+        {/* CareerCompass AI Feature: Analyze JD Button */}
+        <div className="mt-3">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate('/jd-analyzer', { state: { application } });
+            }}
+            className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 text-xs font-semibold rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 transition-all"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+            <span>Analyze JD & Match</span>
+          </button>
+        </div>
       </div>
 
       {/* Row 3: Date & Status Footer */}
       <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-1 text-[11px] text-slate-400">
         <div className="flex items-center gap-1 truncate">
           <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
-          <span className="truncate">{formatDate(application.applicationDate || application.deadline)}</span>
+          <span className="truncate">{formatDate(application.applicationDate || application.appliedDate || application.deadline)}</span>
         </div>
         <StatusBadge status={application.status} size="sm" />
       </div>

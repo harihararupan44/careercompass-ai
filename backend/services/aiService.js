@@ -1,5 +1,8 @@
 const axios = require('axios');
 const aiPrompts = require('./aiPrompts');
+const { classifyDocument } = require('./documentClassifier');
+const matchingEngine = require('./matchingEngine');
+const mockInterviewEngine = require('./mockInterviewEngine');
 
 /**
  * Safe JSON extractor from LLM text responses
@@ -136,6 +139,67 @@ const normalizeArrayOfObjects = (arr, defaultTitle, defaultDesc) => {
 };
 
 const analyzeResume = async (resume) => {
+  // Document Classification & Non-Resume Guard
+  let isNonResume = resume.documentType && resume.documentType !== 'resume';
+  let docType = resume.documentType || 'resume';
+  let warningMsg = resume.classificationWarning || null;
+
+  if (!isNonResume) {
+    const combinedContent = [
+      resume.title || '',
+      resume.summary ? `Summary: ${resume.summary}` : '',
+      Array.isArray(resume.skills) && resume.skills.length > 0 ? `Technical Skills: ${resume.skills.join(', ')}` : '',
+      Array.isArray(resume.experience) && resume.experience.length > 0 ? `Work Experience: ${resume.experience.map(e => `${e.role || ''} ${e.company || ''} ${e.description || ''}`).join(' ')}` : '',
+      Array.isArray(resume.education) && resume.education.length > 0 ? `Education: ${resume.education.map(ed => `${ed.degree || ''} ${ed.institution || ''}`).join(' ')}` : '',
+      Array.isArray(resume.projects) && resume.projects.length > 0 ? `Projects: ${resume.projects.map(p => `${p.title || ''} ${p.description || ''}`).join(' ')}` : ''
+    ].filter(Boolean).join('\n');
+    const cls = classifyDocument(combinedContent, resume.fileName);
+    if (!cls.isResume) {
+      isNonResume = true;
+      docType = cls.documentType;
+      warningMsg = cls.warningMessage;
+    }
+  }
+
+  if (isNonResume) {
+    return {
+      overallScore: 0,
+      atsScore: 0,
+      skillsScore: 0,
+      impactScore: 0,
+      formattingScore: 0,
+      suggestedRole: 'N/A (Academic Document)',
+      isResume: false,
+      documentType: docType,
+      warningMessage: warningMsg || 'This document appears to be a lesson plan rather than a resume. Upload a resume/CV for accurate resume analysis.',
+      strengths: [],
+      weaknesses: [
+        {
+          title: 'Non-Resume Document Uploaded',
+          description: warningMsg || 'This document appears to be an academic lesson plan or syllabus rather than a candidate resume.'
+        }
+      ],
+      missingSkills: ['Professional Work Experience', 'Technical Project Portfolio', 'Software Engineering Skills Matrix'],
+      improvements: [
+        {
+          title: 'Upload a Valid Candidate Resume / CV',
+          description: 'Upload your professional resume (PDF or text) to generate accurate ATS scoring, skill matching, and career intelligence.',
+          priority: 'high',
+          actionTab: 'skills'
+        }
+      ],
+      aiSuggestions: [],
+      sections: [
+        { name: 'Professional Summary', status: 'Missing' },
+        { name: 'Technical Skills', status: 'Missing' },
+        { name: 'Work Experience', status: 'Missing' },
+        { name: 'Projects', status: 'Missing' },
+        { name: 'Education', status: 'Needs Improvement' }
+      ],
+      summary: warningMsg || `This document appears to be a ${docType.replace('_', ' ')} rather than a resume. Upload a resume/CV for accurate resume analysis.`
+    };
+  }
+
   const prompt = aiPrompts.RESUME_ANALYSIS_PROMPT(resume);
   const liveResult = await generateAIResponse(prompt);
 
@@ -146,12 +210,36 @@ const analyzeResume = async (resume) => {
     const impact = typeof liveResult.impactScore === 'number' ? Math.min(100, Math.max(0, Math.round(liveResult.impactScore))) : Math.max(10, rawOverall - 6);
     const formatting = typeof liveResult.formattingScore === 'number' ? Math.min(100, Math.max(0, Math.round(liveResult.formattingScore))) : Math.min(100, rawOverall + 6);
 
+    let calculatedSuggestedRole = 'Software Engineer';
+    const lowerSkills = (Array.isArray(resume.skills) ? resume.skills : []).map(s => String(s).toLowerCase());
+    const hasFrontend = lowerSkills.some(s => ['react', 'vue', 'angular', 'next.js', 'html', 'css', 'tailwind', 'frontend'].includes(s));
+    const hasBackend = lowerSkills.some(s => ['node', 'node.js', 'express', 'django', 'flask', 'fastapi', 'spring', 'go', 'golang', 'java', 'sql', 'postgresql', 'mongodb', 'backend'].includes(s));
+    const hasData = lowerSkills.some(s => ['python', 'pytorch', 'tensorflow', 'machine learning', 'data science', 'pandas', 'numpy', 'nlp'].includes(s));
+    const hasDevOps = lowerSkills.some(s => ['docker', 'kubernetes', 'k8s', 'aws', 'gcp', 'azure', 'terraform', 'ci/cd', 'devops'].includes(s));
+
+    if (hasData && !hasFrontend) {
+      calculatedSuggestedRole = 'Data Scientist / ML Engineer';
+    } else if (hasDevOps && !hasFrontend) {
+      calculatedSuggestedRole = 'DevOps / Cloud Engineer';
+    } else if (hasFrontend && hasBackend) {
+      calculatedSuggestedRole = 'Full Stack Engineer';
+    } else if (hasFrontend && !hasBackend) {
+      calculatedSuggestedRole = 'Frontend Engineer';
+    } else if (hasBackend) {
+      calculatedSuggestedRole = 'Backend Engineer';
+    }
+
+    const aiSuggestedRole = (typeof liveResult.suggestedRole === 'string' && liveResult.suggestedRole.trim())
+      ? liveResult.suggestedRole.trim()
+      : calculatedSuggestedRole;
+
     return {
       overallScore: rawOverall,
       atsScore: ats,
       skillsScore: skillsScore,
       impactScore: impact,
       formattingScore: formatting,
+      suggestedRole: aiSuggestedRole,
       strengths: normalizeArrayOfObjects(liveResult.strengths, 'Technical Competency', 'Demonstrated relevant technical background.'),
       weaknesses: normalizeArrayOfObjects(liveResult.weaknesses, 'Improvement Opportunity', 'Add more quantifiable metrics and system architecture details.'),
       missingSkills: Array.isArray(liveResult.missingSkills) && liveResult.missingSkills.length > 0 ? liveResult.missingSkills : ['Docker', 'CI/CD Pipelines', 'System Design'],
@@ -403,7 +491,27 @@ const analyzeResume = async (resume) => {
     { name: 'Education & Honors', status: education.length > 0 ? 'Complete' : 'Missing' }
   ];
 
-  // 12. Summary Text
+  // 12. AI Suggested Role
+  let calculatedSuggestedRole = 'Software Engineer';
+  const lowerSkills = skills.map((s) => String(s).toLowerCase());
+  const hasFrontend = lowerSkills.some((s) => ['react', 'vue', 'angular', 'next.js', 'html', 'css', 'tailwind', 'frontend'].includes(s));
+  const hasBackend = lowerSkills.some((s) => ['node', 'node.js', 'express', 'django', 'flask', 'fastapi', 'spring', 'go', 'golang', 'java', 'sql', 'postgresql', 'mongodb', 'backend'].includes(s));
+  const hasData = lowerSkills.some((s) => ['python', 'pytorch', 'tensorflow', 'machine learning', 'data science', 'pandas', 'numpy', 'nlp'].includes(s));
+  const hasDevOps = lowerSkills.some((s) => ['docker', 'kubernetes', 'k8s', 'aws', 'gcp', 'azure', 'terraform', 'ci/cd', 'devops'].includes(s));
+
+  if (hasData && !hasFrontend) {
+    calculatedSuggestedRole = 'Data Scientist / ML Engineer';
+  } else if (hasDevOps && !hasFrontend) {
+    calculatedSuggestedRole = 'DevOps / Cloud Engineer';
+  } else if (hasFrontend && hasBackend) {
+    calculatedSuggestedRole = 'Full Stack Engineer';
+  } else if (hasFrontend && !hasBackend) {
+    calculatedSuggestedRole = 'Frontend Engineer';
+  } else if (hasBackend) {
+    calculatedSuggestedRole = 'Backend Engineer';
+  }
+
+  // 13. Summary Text
   let summaryText = '';
   if (calculatedOverallScore >= 80) {
     summaryText = `Strong candidate profile demonstrating clear technical competency in ${recognizedTech.slice(0, 3).join(', ') || 'modern engineering'} with strong project depth and measurable impact.`;
@@ -419,6 +527,7 @@ const analyzeResume = async (resume) => {
     skillsScore: calculatedSkillsScore,
     impactScore: calculatedImpactScore,
     formattingScore: calculatedFormattingScore,
+    suggestedRole: calculatedSuggestedRole,
     strengths,
     weaknesses,
     missingSkills,
@@ -516,41 +625,64 @@ const analyzeJob = async (job) => {
  * 4. Resume ↔ Job Matching
  */
 const matchResumeToJob = async (resume, job) => {
-  const prompt = aiPrompts.RESUME_JOB_MATCH_PROMPT(resume, job);
-  const liveResult = await generateAIResponse(prompt);
+  // 1. Calculate deterministic, evidence-based score using centralized engine
+  const deterministicResult = matchingEngine.calculateJobMatch(resume, job);
 
-  // Compute deterministic baseline match score
-  const resumeSkills = (resume.skills || []).map(s => s.toLowerCase());
-  const jobSkills = (job.skills && job.skills.length > 0
-    ? job.skills
-    : ['React', 'Node.js', 'JavaScript', 'SQL', 'Git']
-  ).map(s => s.toLowerCase());
-
-  const matched = jobSkills.filter(js => resumeSkills.some(rs => rs.includes(js) || js.includes(rs)));
-  const missing = jobSkills.filter(js => !resumeSkills.some(rs => rs.includes(js) || js.includes(rs)));
-
-  let baseScore = jobSkills.length > 0
-    ? Math.round((matched.length / jobSkills.length) * 50) + 40
-    : 80;
-
-  if (liveResult && typeof liveResult.matchScore === 'number') {
-    baseScore = Math.min(98, Math.max(40, Math.round(liveResult.matchScore)));
+  // If input validation fails (e.g. invalid JD or unreadable resume), immediately return 0 score and validation message
+  if (deterministicResult.isJdValid === false || deterministicResult.isResumeValid === false) {
+    return deterministicResult;
   }
 
+  // 2. If live LLM is configured, enrich with qualitative reasoning
+  let liveResult = null;
+  try {
+    const prompt = aiPrompts.RESUME_JOB_MATCH_PROMPT(resume, job);
+    liveResult = await generateAIResponse(prompt);
+  } catch (e) {
+    // Optional LLM enrichment
+  }
+
+  const finalScore = deterministicResult.matchScore;
+
   return {
-    matchScore: Math.min(98, Math.max(40, baseScore)),
-    matchedSkills: matched.map(s => s.toUpperCase()),
-    missingSkills: missing.map(s => s.toUpperCase()),
-    matchingStrengths: liveResult?.matchingStrengths || [
-      `Strong core alignment in ${matched.slice(0, 3).join(', ').toUpperCase() || 'foundational technologies'}.`,
-      'Demonstrated hands-on technical project background.'
-    ],
-    gaps: liveResult?.gaps || (missing.length ? [`Opportunity to demonstrate deeper experience with ${missing.slice(0, 2).join(', ').toUpperCase()}.`] : ['Add further metrics on system performance.']),
-    recommendations: liveResult?.recommendations || [
-      `Tailor resume bullet points to emphasize ${matched.slice(0, 2).join(', ').toUpperCase() || 'key requirements'}.`,
-      'Highlight measurable business impact and latency improvements.'
-    ],
-    summary: liveResult?.summary || `Strong match (${baseScore}%) for ${job.title || 'the target role'} with clear skill overlap.`
+    matchScore: finalScore,
+    targetRole: deterministicResult.targetRole || job.title || 'Software Engineer',
+    roleDifficulty: deterministicResult.roleDifficulty || 'Moderate',
+    confidence: deterministicResult.confidence,
+    isResume: deterministicResult.isResume,
+    documentType: deterministicResult.documentType || (resume.documentType || 'resume'),
+    matchedSkills: deterministicResult.matchedSkills,
+    directMatches: deterministicResult.directMatches || [],
+    partialMatches: deterministicResult.partialMatches || [],
+    categoryBreakdown: deterministicResult.categoryBreakdown || {},
+    missingSkills: deterministicResult.missingRequiredSkills,
+    missingRequiredSkills: deterministicResult.missingRequiredSkills,
+    missingPreferredSkills: deterministicResult.missingPreferredSkills,
+    softSkillsMatched: deterministicResult.softSkillsMatched || [],
+    softSkillsMissing: deterministicResult.softSkillsMissing || [],
+    relevantProjects: deterministicResult.relevantProjects,
+    relevantExperience: deterministicResult.relevantExperience,
+    importantRequirementsNotDemonstrated: deterministicResult.importantRequirementsNotDemonstrated,
+    scoreBreakdown: deterministicResult.scoreBreakdown,
+    learningRoadmap: deterministicResult.learningRoadmap || [],
+    matchingStrengths: liveResult?.matchingStrengths || (
+      deterministicResult.matchedSkills.length > 0
+        ? [
+            `Verified technical alignment in ${deterministicResult.matchedSkills.slice(0, 3).join(', ')}.`,
+            deterministicResult.relevantProjects.length > 0
+              ? `Demonstrated project implementation in ${deterministicResult.relevantProjects[0].title}.`
+              : 'Relevant technical background identified.'
+          ]
+        : ['Profile is ready for technical enrichment.']
+    ),
+    gaps: liveResult?.gaps || (
+      deterministicResult.missingRequiredSkills.length > 0
+        ? [`Core requirements not demonstrated: ${deterministicResult.missingRequiredSkills.slice(0, 3).join(', ')}.`]
+        : ['Opportunity to demonstrate deeper system architecture scale metrics.']
+    ),
+    recommendations: liveResult?.recommendations || deterministicResult.recommendations,
+    summary: liveResult?.summary || deterministicResult.summary,
+    algorithmVersion: deterministicResult.algorithmVersion
   };
 };
 
@@ -668,62 +800,44 @@ const getCareerRecommendations = async (profile, resume) => {
  */
 const generateInterviewQuestions = async (job, interviewType = 'Technical', count = 5) => {
   const safeCount = Math.min(20, Math.max(1, parseInt(count, 10) || 5));
-  const prompt = aiPrompts.INTERVIEW_QUESTIONS_PROMPT(job, interviewType, safeCount);
-  const liveResult = await generateAIResponse(prompt);
+  let liveResult = null;
+  try {
+    const prompt = aiPrompts.INTERVIEW_QUESTIONS_PROMPT(job, interviewType, safeCount);
+    liveResult = await generateAIResponse(prompt);
+  } catch (e) {
+    // Fallback to domain engine
+  }
 
-  if (liveResult && Array.isArray(liveResult.questions) && liveResult.questions.length > 0) {
+  if (liveResult && Array.isArray(liveResult.questions) && liveResult.questions.length >= safeCount) {
     return {
       questions: liveResult.questions.slice(0, safeCount).map((q, idx) => ({
         id: `gen-q-${idx + 1}`,
         question: q.question,
         category: q.category || interviewType,
-        difficulty: q.difficulty || 'Medium',
+        difficulty: q.difficulty || 'Beginner',
         expectedTopics: Array.isArray(q.expectedTopics) ? q.expectedTopics : ['Core Fundamentals', 'Trade-offs']
       }))
     };
   }
 
-  // Deterministic Question Bank
-  const questionsList = [
-    {
-      id: 'gen-q-1',
-      question: `How would you architect a scalable REST API in ${job.title || 'software systems'} to handle 10,000 requests per second?`,
-      category: interviewType,
-      difficulty: 'Medium',
-      expectedTopics: ['Horizontal Scaling', 'Load Balancing', 'Caching with Redis', 'Database Indexing']
-    },
-    {
-      id: 'gen-q-2',
-      question: 'Explain the difference between optimistic and pessimistic locking in concurrent database transactions.',
-      category: interviewType,
-      difficulty: 'Medium',
-      expectedTopics: ['ACID Properties', 'Transaction Isolation', 'Race Conditions', 'Row Versioning']
-    },
-    {
-      id: 'gen-q-3',
-      question: 'How do you prevent memory leaks and optimize event loop performance in asynchronous JavaScript/Node.js?',
-      category: interviewType,
-      difficulty: 'Hard',
-      expectedTopics: ['Event Loop Phases', 'Heap Dumps', 'Garbage Collection', 'Stream Processing']
-    },
-    {
-      id: 'gen-q-4',
-      question: 'Describe a challenging bug you diagnosed in production and the telemetry tools you used to resolve it.',
-      category: 'Behavioral',
-      difficulty: 'Medium',
-      expectedTopics: ['STAR Method', 'Root Cause Analysis', 'Post-Mortem Documentation', 'Telemetry Logging']
-    },
-    {
-      id: 'gen-q-5',
-      question: 'What trade-offs do you consider when choosing between a relational (SQL) and non-relational (MongoDB) database?',
-      category: interviewType,
-      difficulty: 'Easy',
-      expectedTopics: ['Schema Flexibility', 'JOIN Complexity', 'Sharding & Replication', 'Consistency vs Availability']
-    }
-  ];
+  // Domain-Aware Engine with Role, Difficulty & Length Support
+  const engineQuestions = mockInterviewEngine.generateQuestionsFromBank({
+    role: job.title || 'Software Engineer',
+    company: job.company || '',
+    difficulty: 'Beginner',
+    interviewType,
+    count: safeCount,
+    excludeQuestions: []
+  });
 
   return {
-    questions: questionsList.slice(0, safeCount)
+    questions: engineQuestions.slice(0, safeCount).map((q, idx) => ({
+      id: `gen-q-${idx + 1}`,
+      question: q.question,
+      category: q.category || interviewType,
+      difficulty: q.difficulty || 'Beginner',
+      expectedTopics: q.expectedTopics && q.expectedTopics.length ? q.expectedTopics : ['Core Fundamentals', 'Trade-offs']
+    }))
   };
 };
 
@@ -731,8 +845,13 @@ const generateInterviewQuestions = async (job, interviewType = 'Technical', coun
  * 8. Interview Answer Feedback
  */
 const evaluateInterviewAnswer = async (question, answer, interviewType = 'Technical') => {
-  const prompt = aiPrompts.INTERVIEW_FEEDBACK_PROMPT(question, answer, interviewType);
-  const liveResult = await generateAIResponse(prompt);
+  let liveResult = null;
+  try {
+    const prompt = aiPrompts.INTERVIEW_FEEDBACK_PROMPT(question, answer, interviewType);
+    liveResult = await generateAIResponse(prompt);
+  } catch (e) {
+    // Fallback to domain evaluation
+  }
 
   if (liveResult && typeof liveResult.score === 'number') {
     return {
@@ -745,27 +864,21 @@ const evaluateInterviewAnswer = async (question, answer, interviewType = 'Techni
     };
   }
 
-  // Deterministic Answer Evaluation
-  const len = (answer || '').trim().length;
-  let score = 70;
-  if (len > 250) score = 88;
-  else if (len > 120) score = 78;
-  else if (len < 50) score = 48;
-
-  const strengths = [];
-  if (len > 100) strengths.push('Good detail depth and structured explanation.');
-  strengths.push('Demonstrated understanding of core technical concepts.');
-
-  const weaknesses = [];
-  if (len < 80) weaknesses.push('Answer is brief; flesh out concrete system architecture details.');
-  weaknesses.push('Include specific metrics (e.g. latency, throughput, scale).');
+  // Objective rubric evaluation via mockInterviewEngine
+  const engineEval = mockInterviewEngine.evaluateAnswer({
+    question,
+    answer,
+    difficulty: 'Beginner',
+    expectedTopics: [],
+    role: 'Software Engineer'
+  });
 
   return {
-    score,
-    strengths,
-    weaknesses,
-    missingPoints: ['Edge case handling', 'Trade-off analysis', 'Automated testing and monitoring'],
-    improvedAnswer: `To address "${question}", I first analyze the functional and non-functional requirements. In a previous implementation, I architected a modular service using caching and asynchronous processing, achieving sub-100ms response times and zero downtime during peak traffic.`,
+    score: engineEval.score,
+    strengths: engineEval.positivePoints,
+    weaknesses: engineEval.missingConcepts.map((c) => `Strengthen: ${c}`),
+    missingPoints: engineEval.missingConcepts,
+    improvedAnswer: engineEval.modelAnswer,
     tips: [
       'Structure technical responses by clarifying requirements first.',
       'Explain why you chose a specific technology over alternatives.',

@@ -4,6 +4,7 @@ const Job = require('../models/Job');
 const Resume = require('../models/Resume');
 const Interview = require('../models/Interview');
 const { notifyApplicationStatusChange } = require('../services/notificationService');
+const matchingEngine = require('../services/matchingEngine');
 
 const VALID_STATUSES = ['Applied', 'Screening', 'Interview', 'Offer', 'Rejected', 'Withdrawn'];
 
@@ -90,7 +91,23 @@ const createApplication = async (req, res, next) => {
       verifiedResumeId = existingResume._id;
     }
 
-    // 5. Construct document
+    // 5. Calculate real match score if not provided
+    let computedMatchScore = typeof req.body.matchScore === 'number' ? req.body.matchScore : null;
+    if (computedMatchScore === null) {
+      if (verifiedResumeId) {
+        const resumeDoc = await Resume.findById(verifiedResumeId);
+        const matchRes = matchingEngine.calculateJobMatch(resumeDoc, {
+          title: jobTitle,
+          company,
+          description: req.body.jobDescription || ''
+        });
+        computedMatchScore = matchRes.matchScore;
+      } else {
+        computedMatchScore = 0;
+      }
+    }
+
+    // 6. Construct document
     const applicationData = {
       user: userId,
       company: company.trim(),
@@ -99,6 +116,10 @@ const createApplication = async (req, res, next) => {
       resume: verifiedResumeId,
       applicationUrl: applicationUrl ? String(applicationUrl).trim() : '',
       status: status || 'Applied',
+      matchScore: computedMatchScore,
+      jobDescription: req.body.jobDescription ? String(req.body.jobDescription).trim() : '',
+      jdUrl: req.body.jdUrl ? String(req.body.jdUrl).trim() : '',
+      interviewRounds: Array.isArray(req.body.interviewRounds) ? req.body.interviewRounds : [],
       appliedDate: appliedDate ? new Date(appliedDate) : new Date(),
       deadline: deadline ? new Date(deadline) : null,
       followUpDate: followUpDate ? new Date(followUpDate) : null,
@@ -436,6 +457,10 @@ const updateApplication = async (req, res, next) => {
     if (contactPerson !== undefined) updateFields.contactPerson = String(contactPerson).trim();
     if (contactEmail !== undefined) updateFields.contactEmail = String(contactEmail).trim();
     if (source !== undefined) updateFields.source = String(source).trim();
+    if (req.body.matchScore !== undefined) updateFields.matchScore = Number(req.body.matchScore);
+    if (req.body.jobDescription !== undefined) updateFields.jobDescription = String(req.body.jobDescription).trim();
+    if (req.body.jdUrl !== undefined) updateFields.jdUrl = String(req.body.jdUrl).trim();
+    if (req.body.interviewRounds !== undefined && Array.isArray(req.body.interviewRounds)) updateFields.interviewRounds = req.body.interviewRounds;
 
     const existingApplication = await Application.findOne({ _id: id, user: userId });
     if (!existingApplication) {
@@ -561,6 +586,72 @@ const deleteApplication = async (req, res, next) => {
   }
 };
 
+/**
+ * @route   PATCH /api/applications/batch-status
+ * @desc    Batch update application statuses for selected application IDs
+ * @access  Private
+ */
+const batchUpdateStatus = async (req, res, next) => {
+  try {
+    const userId = req.user._id;
+    const { ids, status } = req.body;
+
+    if (!Array.isArray(ids) || ids.length === 0 || !status) {
+      return res.status(400).json({
+        success: false,
+        message: 'Application IDs array and target status are required'
+      });
+    }
+
+    const validIds = ids.filter(id => mongoose.Types.ObjectId.isValid(id));
+    const result = await Application.updateMany(
+      { _id: { $in: validIds }, user: userId },
+      { $set: { status } }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: `Updated status to ${status} for ${result.modifiedCount} applications`,
+      modifiedCount: result.modifiedCount
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * @route   POST /api/applications/batch-delete
+ * @desc    Batch delete applications for selected application IDs
+ * @access  Private
+ */
+const batchDeleteApplications = async (req, res, next) => {
+  try {
+    const userId = req.user._id;
+    const { ids } = req.body;
+
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Application IDs array is required'
+      });
+    }
+
+    const validIds = ids.filter(id => mongoose.Types.ObjectId.isValid(id));
+    const result = await Application.deleteMany({
+      _id: { $in: validIds },
+      user: userId
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `Successfully deleted ${result.deletedCount} applications`,
+      deletedCount: result.deletedCount
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createApplication,
   getApplications,
@@ -568,5 +659,7 @@ module.exports = {
   getApplicationById,
   updateApplication,
   updateApplicationStatus,
-  deleteApplication
+  deleteApplication,
+  batchUpdateStatus,
+  batchDeleteApplications
 };

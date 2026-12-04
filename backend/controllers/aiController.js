@@ -3,7 +3,9 @@ const Resume = require('../models/Resume');
 const Profile = require('../models/Profile');
 const Job = require('../models/Job');
 const MockInterview = require('../models/MockInterview');
+const JdAnalysis = require('../models/JdAnalysis');
 const aiService = require('../services/aiService');
+const { validateJobDescription, USER_FACING_ERROR_MESSAGE } = require('../utils/jdValidator');
 
 /**
  * 1. POST /api/ai/resume/analyze
@@ -154,32 +156,14 @@ const analyzeJobHandler = async (req, res, next) => {
 const matchResumeJobHandler = async (req, res, next) => {
   try {
     const userId = req.user._id;
-    const { resumeId, jobId, jobDescription, jobTitle } = req.body;
+    const { resumeId, jobId, jobDescription, jobTitle, company, resumeData, jobData, useProfile } = req.body;
 
-    let resume = null;
-    if (resumeId) {
-      if (!mongoose.Types.ObjectId.isValid(resumeId)) {
-        return res.status(400).json({ success: false, message: 'Invalid resume ID format' });
-      }
-      resume = await Resume.findOne({ _id: resumeId, user: userId });
-      if (!resume) {
-        return res.status(404).json({ success: false, message: 'Resume not found or unauthorized' });
-      }
-    } else {
-      resume = await Resume.findOne({ user: userId, isActive: true }) || await Resume.findOne({ user: userId });
-    }
-
-    if (!resume) {
-      return res.status(404).json({
-        success: false,
-        message: 'No candidate resume found for matching'
-      });
-    }
-
+    // 1. Resolve and validate Job Description first
     let jobObj = {
-      title: jobTitle || 'Software Engineer',
-      description: jobDescription || '',
-      skills: []
+      title: jobTitle || jobData?.title || 'Software Engineer',
+      company: company || jobData?.company || 'Target Company',
+      description: (jobDescription || jobData?.description || jobData?.requirements || '').trim(),
+      skills: Array.isArray(jobData?.skills) ? jobData.skills : []
     };
 
     if (jobId) {
@@ -193,16 +177,213 @@ const matchResumeJobHandler = async (req, res, next) => {
       jobObj = {
         title: dbJob.title,
         company: dbJob.company,
-        description: dbJob.description,
+        description: (dbJob.description || '').trim(),
         skills: dbJob.skills || []
       };
     }
 
+    // STRICT JOB DESCRIPTION VALIDATION
+    const jdValidation = validateJobDescription(jobObj.description);
+    if (!jdValidation.isValid) {
+      return res.status(400).json({
+        success: false,
+        isInvalidJd: true,
+        matchScore: 0,
+        message: USER_FACING_ERROR_MESSAGE,
+        reason: jdValidation.reason
+      });
+    }
+
+    // 2. Resolve and validate Candidate Resume Context
+    let resume = null;
+    let selectedResumeRecord = null;
+    const isProfileContext = resumeId === 'profile' || useProfile === true;
+
+    if (isProfileContext) {
+      const userProfile = await Profile.findOne({ user: userId });
+      const clientSkills = Array.isArray(resumeData?.skills)
+        ? resumeData.skills.map(s => typeof s === 'object' ? s.name : s).filter(Boolean)
+        : [];
+      const dbSkills = (userProfile && Array.isArray(userProfile.skills))
+        ? userProfile.skills.map(s => typeof s === 'object' ? s.name : s).filter(Boolean)
+        : [];
+      const mergedSkills = Array.from(new Set([...dbSkills, ...clientSkills]));
+
+      const clientExp = Array.isArray(resumeData?.experience) ? resumeData.experience : [];
+      const dbExp = (userProfile && Array.isArray(userProfile.experience)) ? userProfile.experience : [];
+      const mergedExp = dbExp.length > 0 ? dbExp : clientExp;
+
+      const clientProj = Array.isArray(resumeData?.projects) ? resumeData.projects : [];
+      const dbProj = (userProfile && Array.isArray(userProfile.projects)) ? userProfile.projects : [];
+      const mergedProj = dbProj.length > 0 ? dbProj : clientProj;
+
+      const clientEdu = Array.isArray(resumeData?.education) ? resumeData.education : [];
+      const dbEdu = (userProfile && Array.isArray(userProfile.education)) ? userProfile.education : [];
+      const mergedEdu = dbEdu.length > 0 ? dbEdu : clientEdu;
+
+      const summary = userProfile?.bio || resumeData?.summary || '';
+
+      if (mergedSkills.length === 0 && !summary && mergedExp.length === 0 && mergedProj.length === 0) {
+        return res.status(400).json({
+          success: false,
+          isResumeValid: false,
+          matchScore: 0,
+          message: 'The selected profile contains no skills or experience. Please update your profile or select a resume.'
+        });
+      }
+      resume = {
+        title: userProfile?.name ? `${userProfile.name} Profile` : (resumeData?.title || 'Candidate Profile'),
+        summary,
+        skills: mergedSkills,
+        experience: mergedExp,
+        projects: mergedProj,
+        education: mergedEdu,
+        documentType: 'profile'
+      };
+    } else if (resumeId) {
+      if (!mongoose.Types.ObjectId.isValid(resumeId)) {
+        return res.status(400).json({ success: false, message: 'Invalid resume ID format' });
+      }
+      selectedResumeRecord = await Resume.findOne({ _id: resumeId, user: userId });
+      if (!selectedResumeRecord) {
+        return res.status(404).json({ success: false, message: 'Selected resume not found or unauthorized' });
+      }
+      resume = selectedResumeRecord;
+    } else if (resumeData && typeof resumeData === 'object' && (Array.isArray(resumeData.skills) || resumeData.rawText)) {
+      resume = resumeData;
+    } else {
+      resume = await Resume.findOne({ user: userId, isActive: true }) || await Resume.findOne({ user: userId });
+    }
+
+    if (!resume) {
+      return res.status(400).json({
+        success: false,
+        isResumeValid: false,
+        matchScore: 0,
+        message: 'No resume selected. Please select or upload a resume before matching.'
+      });
+    }
+
+    // Verify resume readability / content
+    const hasSkills = Array.isArray(resume.skills) && resume.skills.length > 0;
+    const hasRawText = resume.rawText && typeof resume.rawText === 'string' && resume.rawText.trim().length >= 20;
+    const hasExp = Array.isArray(resume.experience) && resume.experience.length > 0;
+    const hasProj = Array.isArray(resume.projects) && resume.projects.length > 0;
+    const hasEdu = Array.isArray(resume.education) && resume.education.length > 0;
+
+    if (!hasSkills && !hasRawText && !hasExp && !hasProj && !hasEdu) {
+      return res.status(400).json({
+        success: false,
+        isResumeValid: false,
+        matchScore: 0,
+        message: 'The selected resume contains no readable content or extractable skills. Please select or upload a valid resume.'
+      });
+    }
+
     const matchResult = await aiService.matchResumeToJob(resume, jobObj);
+
+    // Persist analysis in database isolated strictly by authenticated userId
+    const analysisId = new mongoose.Types.ObjectId().toString();
+    const dataSourceLabel = resume._id ? `resume:${resume.title || resume.fileName || 'Resume'}` : 'profile:active_skills';
+
+    try {
+      const savedRecord = await JdAnalysis.create({
+        user: userId,
+        jobTitle: jobObj.title,
+        targetRole: matchResult.targetRole || jobObj.title,
+        company: jobObj.company,
+        jobDescription: jobObj.description,
+        resumeId: resume._id || null,
+        resumeTitle: resume.title || resume.fileName || 'Active Profile',
+        dataSource: dataSourceLabel,
+        matchScore: matchResult.matchScore,
+        confidence: matchResult.confidence,
+        roleDifficulty: matchResult.roleDifficulty,
+        matchedSkills: matchResult.matchedSkills,
+        directMatches: matchResult.directMatches || [],
+        partialMatches: matchResult.partialMatches || [],
+        categoryBreakdown: matchResult.categoryBreakdown || {},
+        missingRequiredSkills: matchResult.missingRequiredSkills,
+        missingPreferredSkills: matchResult.missingPreferredSkills,
+        softSkillsMatched: matchResult.softSkillsMatched,
+        softSkillsMissing: matchResult.softSkillsMissing,
+        scoreBreakdown: matchResult.scoreBreakdown,
+        recommendations: matchResult.recommendations,
+        learningRoadmap: matchResult.learningRoadmap,
+        summary: matchResult.summary,
+        analysisId
+      });
+
+      matchResult.analysisId = savedRecord.analysisId;
+      matchResult.id = savedRecord._id;
+      matchResult.createdAt = savedRecord.createdAt;
+      matchResult.dataSource = savedRecord.dataSource;
+      matchResult.resumeTitle = savedRecord.resumeTitle;
+    } catch (saveErr) {
+      console.warn('Could not persist JdAnalysis record:', saveErr.message);
+      matchResult.analysisId = analysisId;
+      matchResult.createdAt = new Date().toISOString();
+      matchResult.dataSource = dataSourceLabel;
+    }
 
     return res.status(200).json({
       success: true,
       data: matchResult
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * 4b. GET /api/ai/job/history
+ * @desc Retrieve authenticated user's JD analysis history
+ * @access Private (JWT Auth)
+ */
+const getJdAnalysisHistoryHandler = async (req, res, next) => {
+  try {
+    const userId = req.user._id;
+    const history = await JdAnalysis.find({ user: userId })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      count: history.length,
+      data: history
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * 4c. GET /api/ai/job/history/:id
+ * @desc Retrieve a specific JD analysis by ID with cross-user isolation
+ * @access Private (JWT Auth)
+ */
+const getJdAnalysisByIdHandler = async (req, res, next) => {
+  try {
+    const userId = req.user._id;
+    const { id } = req.params;
+
+    const isObjId = mongoose.Types.ObjectId.isValid(id);
+    const record = await JdAnalysis.findOne({
+      user: userId,
+      $or: [
+        ...(isObjId ? [{ _id: id }] : []),
+        { analysisId: id }
+      ]
+    }).lean();
+
+    if (!record) {
+      return res.status(404).json({ success: false, message: 'Analysis not found or unauthorized' });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: record
     });
   } catch (error) {
     next(error);
@@ -390,6 +571,8 @@ module.exports = {
   improveResumeHandler,
   analyzeJobHandler,
   matchResumeJobHandler,
+  getJdAnalysisHistoryHandler,
+  getJdAnalysisByIdHandler,
   analyzeSkillGapHandler,
   getCareerRecommendationsHandler,
   generateInterviewQuestionsHandler,

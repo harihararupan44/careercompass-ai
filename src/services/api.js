@@ -3,7 +3,7 @@ import axios from 'axios';
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 /**
- * Reusable Axios Client configured for CareerPilot AI
+ * Reusable Axios Client configured for CareerCompass AI
  */
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -41,7 +41,7 @@ api.interceptors.response.use(
     // Handle network / connection errors
     if (!error.response) {
       const customError = new Error(
-        'Unable to connect to the CareerPilot server. Please ensure the backend is running.'
+        'Unable to connect to the CareerCompass AI server. Please ensure the backend is running.'
       );
       return Promise.reject(customError);
     }
@@ -136,6 +136,11 @@ export const resumeApi = {
   setActiveResume: async (id) => {
     const response = await api.put(`/resumes/${id}/active`);
     return response.data;
+  },
+
+  parseAndClassify: async (payload) => {
+    const response = await api.post('/resumes/parse-and-classify', payload);
+    return response.data;
   }
 };
 
@@ -226,6 +231,16 @@ export const applicationApi = {
   deleteApplication: async (id) => {
     const response = await api.delete(`/applications/${id}`);
     return response.data;
+  },
+
+  batchUpdateStatus: async (ids, status) => {
+    const response = await api.patch('/applications/batch-status', { ids, status });
+    return response.data;
+  },
+
+  batchDelete: async (ids) => {
+    const response = await api.post('/applications/batch-delete', { ids });
+    return response.data;
   }
 };
 
@@ -313,6 +328,11 @@ export const mockInterviewApi = {
     return response.data;
   },
 
+  getMockInterviewProgress: async () => {
+    const response = await api.get('/mock-interviews/progress');
+    return response.data;
+  },
+
   createMockInterview: async (sessionData) => {
     const response = await api.post('/mock-interviews', sessionData);
     return response.data;
@@ -330,6 +350,21 @@ export const mockInterviewApi = {
 
   completeMockInterview: async (id, completionData = {}) => {
     const response = await api.post(`/mock-interviews/${id}/complete`, completionData);
+    return response.data;
+  },
+
+  getActiveSession: async () => {
+    const response = await api.get('/mock-interviews/active');
+    return response.data;
+  },
+
+  skipQuestion: async (id, data = {}) => {
+    const response = await api.post(`/mock-interviews/${id}/skip`, data);
+    return response.data;
+  },
+
+  getHint: async (id, questionIndex) => {
+    const response = await api.get(`/mock-interviews/${id}/hint/${questionIndex}`);
     return response.data;
   },
 
@@ -641,6 +676,16 @@ export const aiApi = {
     return response.data;
   },
 
+  getJdHistory: async () => {
+    const response = await api.get('/ai/job/history');
+    return response.data;
+  },
+
+  getJdAnalysisById: async (id) => {
+    const response = await api.get(`/ai/job/history/${id}`);
+    return response.data;
+  },
+
   analyzeSkillGap: async (data) => {
     const response = await api.post('/ai/career/skill-gap', data);
     return response.data;
@@ -698,6 +743,100 @@ export const notificationApi = {
 
   deleteAllRead: async () => {
     const response = await api.delete('/notifications/read');
+    return response.data;
+  }
+};
+
+/**
+ * Target Company & Role Playbooks API Service (CareerCompass AI Playbook Hub)
+ */
+export const playbookApi = {
+  getPlaybooks: async (params = {}) => {
+    const response = await api.get('/company-playbooks', { params });
+    return response.data;
+  },
+
+  getPlaybookById: async (id) => {
+    const response = await api.get(`/company-playbooks/${id}`);
+    return response.data;
+  },
+
+  calculateReadiness: async (id, skills = []) => {
+    const response = await api.post(`/company-playbooks/${id}/readiness`, { skills });
+    return response.data;
+  }
+};
+
+/**
+ * Role & Company Tailored Preparation Workspace API Service (Module 10 Upgrade)
+ */
+export const prepApi = {
+  getCompanies: async (params = {}) => {
+    const response = await api.get('/company-prep/companies', { params });
+    return response.data;
+  },
+
+  getRoles: async (params = {}) => {
+    const response = await api.get('/company-prep/roles', { params });
+    return response.data;
+  },
+
+  getPrepWorkspace: async (company, role, difficulty = 'Beginner / Fresher') => {
+    const response = await api.get('/company-prep/workspace', {
+      params: { company, role, difficulty }
+    });
+    return response.data;
+  },
+
+  savePrepProgress: async (data) => {
+    const response = await api.post('/company-prep/progress', data);
+    return response.data;
+  },
+
+  getPrepProgress: async (company, role) => {
+    const response = await api.get('/company-prep/progress', {
+      params: { company, role }
+    });
+    return response.data;
+  },
+
+  generatePrepQuestions: async (data) => {
+    const response = await api.post('/company-prep/questions/generate', data);
+    return response.data;
+  }
+};
+
+/**
+ * Hired Journeys Community API Service (CareerCompass AI Hired Journeys)
+ */
+export const hiredJourneyApi = {
+  getHiredJourneys: async (params = {}) => {
+    const response = await api.get('/hired-journeys', { params });
+    return response.data;
+  },
+
+  getHiredJourneyById: async (id) => {
+    const response = await api.get(`/hired-journeys/${id}`);
+    return response.data;
+  },
+
+  createHiredJourney: async (journeyData) => {
+    const response = await api.post('/hired-journeys', journeyData);
+    return response.data;
+  },
+
+  likeHiredJourney: async (id) => {
+    const response = await api.post(`/hired-journeys/${id}/like`);
+    return response.data;
+  }
+};
+
+/**
+ * Market Skill Demand Intelligence API Service (CareerCompass AI Market Skills)
+ */
+export const marketSkillApi = {
+  getMarketSkillDemand: async () => {
+    const response = await api.get('/market-skills');
     return response.data;
   }
 };

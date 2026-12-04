@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Modal from '../common/Modal';
 import { calculateJobFit } from '../../utils/fitScoreCalculator';
 import { useAuth } from '../../context/AuthContext';
-import { Sparkles } from 'lucide-react';
+import { resumeApi } from '../../services/api';
+import { Sparkles, AlertCircle, FileText, Loader2 } from 'lucide-react';
 
 export default function AddApplicationModal({
   isOpen,
@@ -10,7 +12,13 @@ export default function AddApplicationModal({
   initialStatus = 'Applied',
   onAdd,
 }) {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+
+  const [resumes, setResumes] = useState([]);
+  const [loadingResumes, setLoadingResumes] = useState(false);
+  const [resumeError, setResumeError] = useState(null);
+
   const [formData, setFormData] = useState({
     company: '',
     jobTitle: '',
@@ -21,22 +29,98 @@ export default function AddApplicationModal({
     applicationDate: new Date().toISOString().split('T')[0],
     deadline: '',
     interviewDate: '',
-    resumeUsed: 'Primary_Resume.pdf',
+    resumeId: '',
+    resumeUsed: '',
     notes: '',
     jobDescription: '',
   });
 
   const [calculatedFit, setCalculatedFit] = useState(80);
 
+  // Load user's real uploaded resumes from backend API when modal opens
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchUserResumes = async () => {
+      if (!isOpen || !isAuthenticated) return;
+      try {
+        setLoadingResumes(true);
+        setResumeError(null);
+        const res = await resumeApi.getResumes();
+        if (isMounted) {
+          const userResumes = Array.isArray(res?.resumes)
+            ? res.resumes
+            : Array.isArray(res?.data)
+            ? res.data
+            : Array.isArray(res)
+            ? res
+            : [];
+          setResumes(userResumes);
+
+          // If active resume exists, default to it; otherwise default to first resume if available
+          const active = userResumes.find((r) => r.isActive) || userResumes[0];
+          if (active) {
+            const activeId = active.id || active._id;
+            const activeName = active.fileName || active.title || 'Resume.pdf';
+            setFormData((prev) => ({
+              ...prev,
+              resumeId: activeId,
+              resumeUsed: activeName,
+            }));
+          } else {
+            setFormData((prev) => ({
+              ...prev,
+              resumeId: '',
+              resumeUsed: '',
+            }));
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load user resumes for application modal:', err);
+        if (isMounted) {
+          setResumeError('Could not load resumes');
+          setResumes([]);
+        }
+      } finally {
+        if (isMounted) {
+          setLoadingResumes(false);
+        }
+      }
+    };
+
+    if (isOpen) {
+      setFormData({
+        company: '',
+        jobTitle: '',
+        jobUrl: '',
+        location: 'Remote',
+        salary: '',
+        status: initialStatus || 'Applied',
+        applicationDate: new Date().toISOString().split('T')[0],
+        deadline: '',
+        interviewDate: '',
+        resumeId: '',
+        resumeUsed: '',
+        notes: '',
+        jobDescription: '',
+      });
+      fetchUserResumes();
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isOpen, isAuthenticated, initialStatus]);
+
   useEffect(() => {
     if (initialStatus) {
-      setFormData(prev => ({ ...prev, status: initialStatus }));
+      setFormData((prev) => ({ ...prev, status: initialStatus }));
     }
   }, [initialStatus]);
 
   const handleJdChange = (e) => {
     const text = e.target.value;
-    setFormData(prev => ({ ...prev, jobDescription: text }));
+    setFormData((prev) => ({ ...prev, jobDescription: text }));
     if (text.length > 30) {
       const userSkills = Array.isArray(user?.skills) ? user.skills : [];
       const userProjects = Array.isArray(user?.projects) ? user.projects : [];
@@ -49,12 +133,32 @@ export default function AddApplicationModal({
     }
   };
 
+  const handleResumeChange = (e) => {
+    const selectedId = e.target.value;
+    if (!selectedId) {
+      setFormData((prev) => ({
+        ...prev,
+        resumeId: '',
+        resumeUsed: '',
+      }));
+    } else {
+      const selected = resumes.find((r) => (r.id || r._id) === selectedId);
+      setFormData((prev) => ({
+        ...prev,
+        resumeId: selectedId,
+        resumeUsed: selected ? (selected.fileName || selected.title || 'Resume.pdf') : '',
+      }));
+    }
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!formData.company || !formData.jobTitle) return;
 
     onAdd({
       ...formData,
+      resume: formData.resumeId || null,
+      resumeId: formData.resumeId || null,
       fitScore: calculatedFit,
     });
     onClose();
@@ -65,7 +169,7 @@ export default function AddApplicationModal({
       isOpen={isOpen}
       onClose={onClose}
       title="Track New Application"
-      subtitle="Log a new job application and let CareerPilot calculate fit scores and track deadlines."
+      subtitle="Log a new job application and let CareerCompass AI calculate fit scores and track deadlines."
       maxWidth="max-w-2xl"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -160,18 +264,78 @@ export default function AddApplicationModal({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Resume Used
-            </label>
-            <select
-              value={formData.resumeUsed}
-              onChange={(e) => setFormData({ ...formData, resumeUsed: e.target.value })}
-              className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-indigo-500 text-slate-900 dark:text-slate-100"
-            >
-              <option value="Alex_Rivera_SWE_Backend_v2.pdf">Alex_Rivera_SWE_Backend_v2.pdf</option>
-              <option value="Alex_Rivera_Frontend_Master.pdf">Alex_Rivera_Frontend_Master.pdf</option>
-              <option value="Alex_Rivera_FullStack_2026.pdf">Alex_Rivera_FullStack_2026.pdf</option>
-            </select>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Resume Used
+              </label>
+              {loadingResumes && (
+                <span className="flex items-center gap-1 text-[11px] text-slate-400">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <span>Loading...</span>
+                </span>
+              )}
+            </div>
+
+            {loadingResumes ? (
+              <div className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-400 flex items-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-indigo-600 dark:text-indigo-400" />
+                <span>Loading your uploaded resumes...</span>
+              </div>
+            ) : resumes.length === 0 ? (
+              <div className="space-y-1.5">
+                <select
+                  disabled
+                  value=""
+                  className="w-full px-3.5 py-2 text-sm bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-400 cursor-not-allowed"
+                >
+                  <option value="">No resumes uploaded yet</option>
+                </select>
+                <div className="flex items-start gap-1.5 p-2 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/40 rounded-xl text-[11px] text-amber-800 dark:text-amber-300">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <div>
+                    <span>You haven't uploaded a resume yet. </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        navigate('/resume');
+                      }}
+                      className="font-semibold underline hover:text-amber-900 dark:hover:text-amber-100"
+                    >
+                      Upload one in Resume Intelligence
+                    </button>
+                    <span> to associate it with this application.</span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <select
+                  value={formData.resumeId || ''}
+                  onChange={handleResumeChange}
+                  className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-indigo-500 text-slate-900 dark:text-slate-100"
+                >
+                  <option value="">None (No resume attached)</option>
+                  {resumes.map((r) => {
+                    const rId = r.id || r._id;
+                    const displayName = r.title
+                      ? `${r.title} ${r.fileName ? `(${r.fileName})` : ''}`
+                      : r.fileName || 'Resume.pdf';
+                    return (
+                      <option key={rId} value={rId}>
+                        {displayName} {r.isActive ? '— Active Primary' : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+                {formData.resumeUsed && (
+                  <span className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    <FileText className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                    <span>Selected: {formData.resumeUsed}</span>
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

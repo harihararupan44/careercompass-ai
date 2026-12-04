@@ -14,11 +14,10 @@ export default function ApplicationKanban({
   const columns = [
     { id: 'Saved', title: 'Saved' },
     { id: 'Applied', title: 'Applied' },
-    { id: 'Assessment', title: 'Assessment' },
-    { id: 'Interview', title: 'Interview' },
+    { id: 'Screening', title: 'Screening' },
+    { id: 'Interview', title: 'Technical Interview' },
     { id: 'Offer', title: 'Offer' },
     { id: 'Rejected', title: 'Rejected' },
-    { id: 'Withdrawn', title: 'Withdrawn' },
   ];
 
   // Filter columns for mobile if a single column is selected
@@ -42,7 +41,11 @@ export default function ApplicationKanban({
         </button>
 
         {columns.map((col) => {
-          const count = applications.filter((a) => a.status.toLowerCase() === col.id.toLowerCase()).length;
+          const count = applications.filter((a) => {
+            const st = (a.status || '').toLowerCase();
+            const colId = col.id.toLowerCase();
+            return st === colId || (colId === 'interview' && (st === 'technical interview' || st === 'assessment'));
+          }).length;
           const statusConfig = getStatusConfig(col.id);
           const isSelected = activeMobileColumn.toLowerCase() === col.id.toLowerCase();
 
@@ -71,9 +74,11 @@ export default function ApplicationKanban({
       {/* Kanban Board Container */}
       <div className="flex gap-4 overflow-x-auto pb-6 pt-1 items-start min-h-[60vh] scroll-smooth">
         {displayedColumns.map((col) => {
-          const colApps = applications.filter(
-            (a) => a.status.toLowerCase() === col.id.toLowerCase()
-          );
+          const colApps = applications.filter((a) => {
+            const st = (a.status || '').toLowerCase();
+            const colId = col.id.toLowerCase();
+            return st === colId || (colId === 'interview' && (st === 'technical interview' || st === 'assessment'));
+          });
           const statusConfig = getStatusConfig(col.id);
 
           return (
@@ -102,29 +107,27 @@ export default function ApplicationKanban({
                 </button>
               </div>
 
-              {/* Column Cards Container */}
-              <div className="flex-1 overflow-y-auto space-y-3 pr-0.5">
-                {colApps.map((app) => (
-                  <ApplicationCard
-                    key={app.id}
-                    application={app}
-                    onStatusChange={onStatusChange}
-                    onDelete={onDelete}
-                  />
-                ))}
-
-                {/* Empty State per Column */}
-                {colApps.length === 0 && (
-                  <div className="py-8 px-4 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl bg-white/40 dark:bg-slate-900/30">
-                    <p className="text-xs font-medium text-slate-400 dark:text-slate-500">
-                      No applications here yet
+              {/* Cards Scrollable Column */}
+              <div className="flex-1 overflow-y-auto space-y-3 pr-1 pt-1">
+                {colApps.length > 0 ? (
+                  colApps.map((app) => (
+                    <ApplicationCard
+                      key={app.id}
+                      application={app}
+                      onStatusChange={onStatusChange}
+                      onDelete={onDelete}
+                    />
+                  ))
+                ) : (
+                  <div className="py-8 px-4 text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-white/40 dark:bg-slate-800/20">
+                    <p className="text-xs text-slate-400 dark:text-slate-500 font-medium">
+                      No applications in {col.title}
                     </p>
                     <button
                       onClick={() => onOpenAddModal?.(col.id)}
-                      className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                      className="mt-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
                     >
-                      <Plus className="w-3 h-3" />
-                      <span>Add application</span>
+                      + Add Card
                     </button>
                   </div>
                 )}

@@ -37,7 +37,7 @@ export default function Settings() {
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ user }, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", "careerpilot_data_export.json");
+    downloadAnchor.setAttribute("download", "career_compass_ai_data_export.json");
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();

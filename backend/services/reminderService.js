@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Application = require('../models/Application');
 const Interview = require('../models/Interview');
 const {
@@ -106,7 +107,10 @@ const processInterviewReminders = async () => {
  * Master reminder processor
  */
 const runAllReminderJobs = async () => {
-  console.log('⏰ Running CareerPilot Reminder Processing Job...');
+  if (mongoose.connection.readyState !== 1) {
+    return { deadlines: 0, followups: 0, interviews: 0 };
+  }
+  console.log('⏰ Running CareerCompass AI Reminder Processing Job...');
   const deadlines = await processApplicationDeadlineReminders();
   const followups = await processApplicationFollowupReminders();
   const interviews = await processInterviewReminders();

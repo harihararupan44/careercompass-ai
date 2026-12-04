@@ -154,16 +154,18 @@ export default function JobIntelligence() {
       experience: job.experience || '0-2 years',
       salary: salaryDisplay,
       postedDate: job.postedDate || new Date().toISOString(),
-      fitScore: job.fitScore || 88,
+      fitScore: typeof job.fitScore === 'number' ? job.fitScore : 0,
       skills: Array.isArray(job.skills) ? job.skills : [],
-      matchingSkills: job.matchingSkills || (job.skills ? job.skills.slice(0, 4) : []),
-      missingSkills: job.missingSkills || (job.skills ? job.skills.slice(4, 7) : []),
-      description: job.description || 'Join our engineering team to build scalable full-stack applications.',
+      matchingSkills: Array.isArray(job.matchingSkills) ? job.matchingSkills : [],
+      missingSkills: Array.isArray(job.missingSkills) ? job.missingSkills : (job.skills || []),
+      description: job.description || 'Join our engineering team to build scalable applications.',
       applicationUrl: job.applicationUrl || '',
       insights: job.insights || {
-        whyMatch: `Your technical skills align well with ${job.company}'s engineering stack.`,
-        potentialGap: 'Familiarize yourself with high-throughput cloud architectures.',
-        suggestedAction: 'Review past project designs and STAR behavioral stories.'
+        whyMatch: typeof job.fitScore === 'number' && job.fitScore > 0
+          ? `Calculated match score of ${job.fitScore}% based on your active resume.`
+          : 'Upload an active resume in Resume Intelligence to calculate your fit score.',
+        potentialGap: 'Evaluate specific technical requirements.',
+        suggestedAction: 'Review target tech stack.'
       }
     };
   }, []);
@@ -389,24 +391,31 @@ export default function JobIntelligence() {
       const res = await aiApi.matchResumeJob({
         jobDescription: jobText,
         jobTitle: customJobTitle,
-        company: customCompany
+        company: customCompany,
+        jobData: {
+          title: customJobTitle,
+          company: customCompany,
+          description: jobText,
+          requirements: jobText
+        }
       });
       if (res && res.success && res.data) {
         const d = res.data;
+        const score = typeof d.matchScore === 'number' ? d.matchScore : 0;
         const normalized = {
-          fitScore: d.matchScore ?? d.fitScore ?? 85,
-          matchingSkills: d.matchedSkills || d.matchingSkills || [],
-          missingSkills: d.missingSkills || [],
-          roleFitVerdict: d.fitVerdict || d.roleFitVerdict || 'Strong Candidate',
-          recommendation: d.recommendation || d.summary || 'Solid candidate match with core requirements.',
-          strengths: d.matchingStrengths || d.strengths || [],
-          skillGaps: d.missingSkills || d.gaps || [],
-          actionableAdvice: d.recommendations || d.actionableAdvice || []
+          fitScore: score,
+          matchingSkills: d.matchedSkills || [],
+          missingSkills: d.missingRequiredSkills || d.missingSkills || [],
+          roleFitVerdict: score >= 75 ? 'Strong Match' : score >= 45 ? 'Moderate Match' : 'Low Match',
+          recommendation: d.summary || 'Job requirements evaluated against candidate profile.',
+          strengths: d.matchingStrengths || [],
+          skillGaps: d.missingRequiredSkills || d.missingSkills || [],
+          actionableAdvice: d.recommendations || []
         };
         setAnalysisResult(normalized);
         addToast({
           title: 'JD Analysis Complete',
-          message: `Fit Score calculated: ${normalized.fitScore}%`,
+          message: `Fit Score calculated: ${score}%`,
           type: 'success'
         });
       } else {
@@ -859,10 +868,10 @@ export default function JobIntelligence() {
                       </div>
                     </div>
 
-                    {/* CareerPilot Match Intelligence */}
+                    {/* CareerCompass AI Match Intelligence */}
                     <div className="space-y-3">
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
-                        CareerPilot Fit Intelligence
+                        CareerCompass AI Fit Intelligence
                       </span>
 
                       <div className="space-y-2 text-xs">
@@ -1114,7 +1123,7 @@ export default function JobIntelligence() {
 
                 <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                   <span className="font-bold text-xs text-slate-900 dark:text-slate-100 block">
-                    CareerPilot Fit Insights
+                    CareerCompass AI Fit Insights
                   </span>
                   <div className="p-3 rounded-xl bg-emerald-50/40 dark:bg-emerald-950/20 text-xs text-slate-700 dark:text-slate-300">
                     {selectedJob.insights?.whyMatch}

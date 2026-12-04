@@ -139,7 +139,7 @@ export const mockInterviewExperiences = [
       ]
     },
     preparation: {
-      strategy: 'Focused on high-frequency LeetCode questions by topic (Trees, Graphs, DP). Prepared 14 detailed STAR stories with metrics mapped to Amazon Leadership Principles. Practiced mock interviews with peers weekly on CareerPilot AI.',
+      strategy: 'Focused on high-frequency LeetCode questions by topic (Trees, Graphs, DP). Prepared 14 detailed STAR stories with metrics mapped to Amazon Leadership Principles. Practiced mock interviews with peers weekly on CareerCompass AI.',
       timeSpent: '6 Months • 3-4 hours daily (extended to 6 hours on weekends)',
       resources: [
         { name: 'LeetCode Premium (Amazon Tagged)', type: 'Practice Platform', description: 'Solved top 150 tagged Amazon questions.' },
@@ -297,7 +297,7 @@ export const mockInterviewExperiences = [
       ]
     },
     preparation: {
-      strategy: 'Focused on standard LeetCode Mediums (Trees, Graphs, DP). Read System Design Primer and practiced mock interviews on CareerPilot AI.',
+      strategy: 'Focused on standard LeetCode Mediums (Trees, Graphs, DP). Read System Design Primer and practiced mock interviews on CareerCompass AI.',
       timeSpent: '5 Months • ~3 hours daily',
       resources: [
         { name: 'LeetCode Medium Problems', type: 'Coding Practice', description: 'Solved 300+ medium tier problems.' },
